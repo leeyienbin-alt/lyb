@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>灵犀猜词 · 精装版</title>
+<style>
+  :root {
+    --bg1: #0f172a;
+    --bg2: #1e1b4b;
+    --card: rgba(30, 41, 59, 0.72);
+    --accent: #38bdf8;
+    --gold: #fbbf24;
+    --green: #4ade80;
+    --red: #f87171;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(circle at top right, #312e81 0%, var(--bg1) 55%, #020617 100%);
+    color: #f8fafc;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 14px;
+    overflow-x: hidden;
+  }
+  .app { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 14px; position: relative; z-index: 2; }
+  
+  /* 顶部状态栏 */
+  .top-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--card); border: 1px solid rgba(255,255,255,0.12);
+    padding: 10px 14px; border-radius: 18px; backdrop-filter: blur(12px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+  }
+  .rank-box { display: flex; flex-direction: column; gap: 2px; }
+  .rank-title { font-size: 11px; color: #a5b4fc; font-weight: 600; letter-spacing: 0.5px; }
+  .level-btn {
+    background: rgba(56, 189, 248, 0.18); border: 1px solid rgba(56, 189, 248, 0.4);
+    color: #7dd3fc; padding: 4px 10px; border-radius: 10px; font-size: 13px; font-weight: bold; cursor: pointer;
+  }
+  .top-right { display: flex; align-items: center; gap: 8px; }
+  .coin-pill {
+    background: rgba(251, 191, 36, 0.16); border: 1px solid rgba(251, 191, 36, 0.4);
+    color: var(--gold); padding: 6px 12px; border-radius: 14px; font-size: 14px; font-weight: bold;
+  }
+  .sound-btn {
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
+    color: #fff; width: 34px; height: 34px; border-radius: 12px; font-size: 16px; cursor: pointer;
+  }
+
+  /* 进度条与连胜 */
+  .progress-wrap { display: flex; align-items: center; gap: 10px; padding: 0 4px; }
+  .progress-bar { flex: 1; height: 6px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #818cf8); width: 0%; transition: width 0.4s ease; }
+  .combo-tag {
+    font-size: 12px; font-weight: bold; color: #f472b6;
+    background: rgba(244, 114, 182, 0.15); padding: 2px 8px; border-radius: 8px;
+    opacity: 0; transition: opacity 0.2s;
+  }
+  .combo-tag.active { opacity: 1; }
+
+  /* 线索卡片 */
+  .clue-card {
+    background: linear-gradient(160deg, rgba(30,41,59,0.85), rgba(15,23,42,0.9));
+    border: 1px solid rgba(129, 140, 248, 0.25);
+    border-radius: 22px; padding: 18px 14px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+  }
+  .card-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 12px; font-size: 12px; color: #94a3b8;
+  }
+  .tag-badge { background: rgba(129, 140, 248, 0.2); color: #c7d2fe; padding: 2px 8px; border-radius: 6px; font-weight: bold; }
+  .clues-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .clue-box {
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    border-radius: 14px; padding: 13px 8px; text-align: center;
+    font-size: 16px; font-weight: 700; color: #e0f2fe;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.1);
+    animation: popIn 0.25s ease backwards;
+  }
+
+  /* 答题槽位 */
+  .slots-area { display: flex; justify-content: center; gap: 10px; margin: 4px 0; }
+  .slot {
+    width: 54px; height: 54px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 2px dashed rgba(148, 163, 184, 0.45);
+    border-radius: 14px; display: flex; align-items: center; justify-content: center;
+    font-size: 24px; font-weight: 800; color: #fff; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .slot.filled {
+    border: 2px solid #38bdf8;
+    background: linear-gradient(180deg, #0284c7, #0369a1);
+    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.4);
+    transform: translateY(-2px);
+  }
+  .slot.error { border-color: var(--red); background: #991b1b; animation: shake 0.35s; }
+  .slot.correct { border-color: var(--green); background: #15803d; box-shadow: 0 0 18px rgba(74, 222, 128, 0.5); }
+
+  /* 功能按钮 */
+  .action-row { display: flex; justify-content: center; gap: 10px; }
+  .btn {
+    border: none; border-radius: 12px; padding: 10px 14px; font-size: 13px; font-weight: 700;
+    cursor: pointer; display: flex; align-items: center; gap: 5px; transition: transform 0.1s;
+  }
+  .btn:active { transform: scale(0.94); }
+  .btn-clear { background: #334155; color: #e2e8f0; border: 1px solid rgba(255,255,255,0.1); }
+  .btn-hint { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3); }
+  .btn-shuffle { background: rgba(129, 140, 248, 0.2); color: #c7d2fe; border: 1px solid rgba(129, 140, 248, 0.3); }
+
+  /* 候选字键盘 */
+  .keyboard {
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px;
+    background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(255,255,255,0.08);
+    padding: 12px; border-radius: 20px;
+  }
+  .key {
+    aspect-ratio: 1; background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
+    color: #0f172a; border-radius: 11px; display: flex; align-items: center; justify-content: center;
+    font-size: 20px; font-weight: 800; cursor: pointer;
+    box-shadow: 0 4px 0 #64748b, 0 6px 10px rgba(0,0,0,0.3);
+    transition: transform 0.08s, box-shadow 0.08s;
+  }
+  .key:active { transform: translateY(3px); box-shadow: 0 1px 0 #64748b; }
+  .key.used { opacity: 0.15; pointer-events: none; transform: translateY(3px); box-shadow: none; }
+
+  /* 弹窗通用 */
+  .modal {
+    position: fixed; inset: 0; background: rgba(2, 6, 23, 0.82); backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center; padding: 20px; z-index: 20;
+  }
+  .modal.show { display: flex; }
+  .modal-card {
+    background: linear-gradient(180deg, #1e293b, #0f172a);
+    border: 1px solid rgba(129, 140, 248, 0.35);
+    border-radius: 24px; padding: 24px 20px; width: 100%; max-width: 350px; text-align: center;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.6); animation: popIn 0.25s ease;
+  }
+  .modal-card h2 { color: var(--green); font-size: 22px; margin-bottom: 8px; }
+  .modal-card p { color: #cbd5e1; font-size: 14px; line-height: 1.6; margin-bottom: 18px; }
+  .btn-primary {
+    background: linear-gradient(135deg, #22c55e, #16a34a); color: #fff;
+    width: 100%; justify-content: center; padding: 13px; font-size: 16px; border-radius: 14px;
+  }
+
+  /* 选关网格 */
+  .level-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+    max-height: 260px; overflow-y: auto; margin: 14px 0; padding: 4px;
+  }
+  .lv-cell {
+    aspect-ratio: 1; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    font-weight: bold; font-size: 14px; cursor: pointer;
+    background: #334155; color: #94a3b8; border: 1px solid transparent;
+  }
+  .lv-cell.unlocked { background: rgba(56, 189, 248, 0.2); color: #e0f2fe; border-color: rgba(56, 189, 248, 0.4); }
+  .lv-cell.current { background: #38bdf8; color: #0f172a; }
+  .lv-cell.locked { opacity: 0.4; cursor: not-allowed; }
+
+  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 30; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+  @keyframes popIn { from{opacity:0;transform:scale(0.9)} to{opacity:1;transform:scale(1)} }
+</style>
+</head>
+<body>
+<canvas id="confetti"></canvas>
+
+<div class="app">
+  <div class="top-bar">
+    <div class="rank-box">
+      <span class="rank-title" id="rank-text">🏅 头衔：文字萌新</span>
+      <button class="level-btn" onclick="openLevelModal()">第 <span id="lv-num">1</span> / 30 关 ▾</button>
+    </div>
+    <div class="top-right">
+      <div class="coin-pill">💡 <span id="coins">40</span></div>
+      <button class="sound-btn" id="sound-toggle" onclick="toggleSound()">🔊</button>
+    </div>
+  </div>
+
+  <div class="progress-wrap">
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    <div class="combo-tag" id="combo-tag">🔥 2连胜</div>
+  </div>
+
+  <div class="clue-card">
+    <div class="card-header">
+      <span>猜出 4 个线索指向的词语</span>
+      <span class="tag-badge" id="category-tag">生活百科</span>
+    </div>
+    <div class="clues-grid" id="clues"></div>
+  </div>
+
+  <div class="slots-area" id="slots"></div>
+
+  <div class="action-row">
+    <button class="btn btn-clear" onclick="clearSlots()">🗑️ 清空</button>
+    <button class="btn btn-shuffle" onclick="shufflePool()">🔀 洗牌</button>
+    <button class="btn btn-hint" onclick="useHint()">💡 提示 (-10)</button>
+  </div>
+
+  <div class="keyboard" id="pool"></div>
+</div>
+
+<!-- 通关弹窗 -->
+<div class="modal" id="win-modal">
+  <div class="modal-card">
+    <h2 id="win-title">🎉 太棒了！</h2>
+    <p id="win-desc"></p>
+    <button class="btn btn-primary" onclick="nextLevel()">挑战下一关 ➔</button>
+  </div>
+</div>
+
+<!-- 选关弹窗 -->
+<div class="modal" id="level-modal">
+  <div class="modal-card">
+    <h2 style="color:#38bdf8">选择关卡</h2>
+    <p style="margin-bottom:6px">点击已解锁的关卡可随时重玩</p>
+    <div class="level-grid" id="level-grid"></div>
+    <button class="btn btn-clear" style="width:100%;justify-content:center;padding:12px" onclick="closeLevelModal()">关闭</button>
+  </div>
+</div>
+
+<script>
+const levels = [
+  { answer: "中秋节", cat: "传统节日", clues: ["满月", "桂花", "团圆", "月饼"], desc: "农历八月十五，华人传统的团圆佳节。" },
+  { answer: "椰浆饭", cat: "大马美食", clues: ["香蕉叶", "参巴酱", "花生江鱼仔", "国民早餐"], desc: "Nasi Lemak，马来西亚最具代表性的经典美食！" },
+  { answer: "图书馆", cat: "生活场所", clues: ["保持安静", "借阅证", "书架", "自习室"], desc: "收藏和借阅图书资料的公共文化场所。" },
+  { answer: "咖啡", cat: "饮品文化", clues: ["提神醒脑", "烘焙豆", "拿铁", "微苦醇香"], desc: "由烘焙磨粉的咖啡豆制作而成的饮品。" },
+  { answer: "双子塔", cat: "世界地标", clues: ["吉隆坡", "八十八层", "空中天桥", "石油大厦"], desc: "Petronas Twin Towers，吉隆坡最著名的摩天大楼。" },
+  { answer: "熊猫", cat: "自然动物", clues: ["爱吃竹子", "黑白配色", "四川", "国宝级"], desc: "中国特有的珍稀动物，圆滚滚十分可爱。" },
+  { answer: "彩虹", cat: "自然现象", clues: ["雨后天晴", "七种颜色", "半圆拱桥", "阳光折射"], desc: "气象中的一种光学现象，常出现在雨后。" },
+  { answer: "肉骨茶", cat: "大马美食", clues: ["药材汤底", "排骨", "油条", "巴生名产"], desc: "Bak Kut Teh，香浓滋补的南洋经典美食。" },
+  { answer: "宇航员", cat: "职业探索", clues: ["浩瀚太空", "火箭发射", "失重漂浮", "空间站"], desc: "驾驶或乘坐航天器进入太空的专业人员。" },
+  { answer: "火锅", cat: "美食盛宴", clues: ["咕嘟沸腾", "毛肚鸭肠", "麻酱蘸料", "鸳鸯锅底"], desc: "边煮边吃的传统美食，聚会首选。" },
+  { answer: "猫山王", cat: "热带水果", clues: ["果中之王", "金黄果肉", "浓烈香气", "彭亨劳勿"], desc: "马来西亚顶级榴莲品种，口感绵密回甘。" },
+  { answer: "长城", cat: "历史奇迹", clues: ["蜿蜒万里", "烽火台", "八达岭", "世界奇迹"], desc: "古代伟大的军事防御工程。" },
+  { answer: "电影院", cat: "休闲娱乐", clues: ["爆米花", "超大银幕", "检票入场", "3D眼镜"], desc: "放映电影供观众欣赏的娱乐场所。" },
+  { answer: "潜水", cat: "户外运动", clues: ["氧气瓶", "珊瑚礁", "仙本那", "脚蹼面镜"], desc: "在水下探索海洋世界、观赏珊瑚的活动。" },
+  { answer: "马拉松", cat: "体育竞技", clues: ["四十二公里", "极限耐力", "跑鞋", "沿途补给"], desc: "考验意志与耐力的长跑比赛项目。" },
+  { answer: "拉茶", cat: "大马饮品", clues: ["Teh Tarik", "绵密泡沫", "高空倾倒", "嘛嘛档"], desc: "马来西亚国民饮品，拉得越高泡沫越丰富！" },
+  { answer: "萤火虫", cat: "自然生物", clues: ["夏夜草丛", "点点微光", "腹部发光", "童话森林"], desc: "腹部末端能发出荧光的小型甲虫。" },
+  { answer: "交响乐", cat: "艺术殿堂", clues: ["指挥棒", "小提琴", "音乐厅", "四个乐章"], desc: "由大型管弦乐队演奏的多乐章器乐套曲。" },
+  { answer: "摩天轮", cat: "游乐设施", clues: ["游乐园", "高空俯瞰", "浪漫夜景", "缓慢旋转"], desc: "一种大型转轮状的机械建筑设施。" },
+  { answer: "故宫", cat: "名胜古迹", clues: ["紫禁城", "红墙黄瓦", "北京中轴", "明清皇宫"], desc: "明清两代的皇家宫殿，世界五大宫之首。" },
+  { answer: "红树林", cat: "自然生态", clues: ["海岸潮间带", "丹绒比艾", "防风固堤", "弹涂鱼"], desc: "生长在热带海岸潮间带的木本植物群落。" },
+  { answer: "巧克力", cat: "甜蜜滋味", clues: ["可可豆", "丝滑融化", "情人节", "黑巧白巧"], desc: "以可可浆和可可脂为主要原料制成的甜品。" },
+  { answer: "键盘", cat: "数码科技", clues: ["敲击打字", "回车键", "机械青轴", "快捷键"], desc: "操作电脑运行的一种指令和数据输入装置。" },
+  { answer: "马六甲", cat: "历史古城", clues: ["鸡场街", "红屋广场", "海峡通道", "郑和下西洋"], desc: "历史悠久的古城，拥有丰富的多元文化遗产。" },
+  { answer: "空调", cat: "居家生活", clues: ["夏日续命", "遥控器", "冷暖气流", "二十六度"], desc: "调节室内空气温度与湿度的家用电器。" },
+  { answer: "极光", cat: "宇宙奇观", clues: ["高纬度夜空", "绿色光带", "太阳风", "北欧冰岛"], desc: "太阳带电粒子流进入地球磁场产生的绚丽光辉。" },
+  { answer: "时间", cat: "哲理思考", clues: ["滴答钟表", "一去不返", "分秒必争", "过去与未来"], desc: "世间最公平也最宝贵的财富。" },
+  { answer: "乐高", cat: "益智玩具", clues: ["塑料积木", "自由拼装", "丹麦品牌", "颗粒卡扣"], desc: "风靡全球的拼插类益智积木玩具。" },
+  { answer: "图书馆", cat: "知识海洋", clues: ["浩瀚书海", "检索目录", "静谧时光", "借还书台"], desc: "充满书香与智慧的公共学习空间。" },
+  { answer: "梦想", cat: "终极通关", clues: ["初心不改", "星辰大海", "坚持努力", "终会实现"], desc: "恭喜通关全部 30 关！愿你的每一个梦想都能成真！" }
+];
+
+const fillers = "天地玄黄宇宙洪荒日月盈昃辰宿列张寒来暑往秋收冬藏云腾致雨露结为霜金生丽水玉出昆冈剑号巨阙珠称夜光海咸河淡鳞潜羽翔龙师火帝鸟官人皇始制文字乃服衣裳推位让国有虞陶唐";
+
+let currentIdx = parseInt(localStorage.getItem("lyb_lv") || "0");
+let maxUnlocked = parseInt(localStorage.getItem("lyb_max") || "0");
+let coins = parseInt(localStorage.getItem("lyb_coins") || "40");
+let combo = 0;
+let soundOn = true;
+let hasMistake = false;
+
+if (currentIdx >= levels.length) currentIdx = 0;
+let selected = [];
+let poolChars = [];
+
+// 网页内置音效合成器
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playTone(freq, type, duration, vol = 0.15) {
+  if (!soundOn) return;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+function sfxTap() { playTone(520, 'sine', 0.08, 0.12); if (navigator.vibrate) navigator.vibrate(12); }
+function sfxBack() { playTone(340, 'triangle', 0.08, 0.1); }
+function sfxError() { playTone(160, 'sawtooth', 0.25, 0.15); if (navigator.vibrate) navigator.vibrate([40, 40, 40]); }
+function sfxWin() {
+  [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => playTone(f, 'triangle', 0.22, 0.16), i * 80));
+  if (navigator.vibrate) navigator.vibrate([30, 50, 60]);
+}
+
+function toggleSound() {
+  soundOn = !soundOn;
+  document.getElementById("sound-toggle").textContent = soundOn ? "🔊" : "🔇";
+  if (soundOn) sfxTap();
+}
+
+function getRank(lv) {
+  if (lv >= 25) return "👑 词库之神";
+  if (lv >= 18) return "💎 猜词大师";
+  if (lv >= 10) return "🔥 联想达人";
+  if (lv >= 5) return "⭐ 进阶学徒";
+  return "🏅 文字萌新";
+}
+
+function initLevel() {
+  hasMistake = false;
+  const lv = levels[currentIdx];
+  document.getElementById("lv-num").textContent = currentIdx + 1;
+  document.getElementById("coins").textContent = coins;
+  document.getElementById("rank-text").textContent = getRank(maxUnlocked);
+  document.getElementById("category-tag").textContent = lv.cat;
+  document.getElementById("progress-fill").style.width = `${((maxUnlocked + 1) / levels.length) * 100}%`;
+
+  const comboEl = document.getElementById("combo-tag");
+  if (combo >= 2) { comboEl.textContent = `🔥 ${combo}连胜`; comboEl.classList.add("active"); }
+  else { comboEl.classList.remove("active"); }
+
+  document.getElementById("clues").innerHTML = lv.clues.map((c, i) =>
+    `<div class="clue-box" style="animation-delay:${i * 0.06}s">${c}</div>`
+  ).join("");
+
+  selected = new Array(lv.answer.length).fill(null);
+  renderSlots();
+
+  let chars = lv.answer.split("");
+  while (chars.length < 18) {
+    const r = fillers[Math.floor(Math.random() * fillers.length)];
+    if (!chars.includes(r)) chars.push(r);
+  }
+  poolChars = chars.sort(() => Math.random() - 0.5).map((ch, idx) => ({ id: idx, char: ch, used: false }));
+  renderPool();
+}
+
+function renderSlots() {
+  document.getElementById("slots").innerHTML = selected.map((item, idx) =>
+    `<div class="slot ${item ? 'filled' : ''}" onclick="removeSlot(${idx})">${item ? item.char : ''}</div>`
+  ).join("");
+}
+
+function renderPool() {
+  document.getElementById("pool").innerHTML = poolChars.map(item =>
+    `<div class="key ${item.used ? 'used' : ''}" onclick="pickTile(${item.id})">${item.char}</div>`
+  ).join("");
+}
+
+function pickTile(id) {
+  const emptyIdx = selected.findIndex(s => s === null);
+  if (emptyIdx === -1) return;
+  const tile = poolChars.find(p => p.id === id);
+  if (!tile || tile.used) return;
+  sfxTap();
+  tile.used = true;
+  selected[emptyIdx] = tile;
+  renderSlots();
+  renderPool();
+  checkAnswer();
+}
+
+function removeSlot(idx) {
+  const tile = selected[idx];
+  if (!tile) return;
+  sfxBack();
+  tile.used = false;
+  selected[idx] = null;
+  renderSlots();
+  renderPool();
+}
+
+function clearSlots() {
+  sfxBack();
+  selected.forEach((tile, idx) => { if (tile) tile.used = false; selected[idx] = null; });
+  renderSlots();
+  renderPool();
+}
+
+function shufflePool() {
+  sfxTap();
+  poolChars.sort(() => Math.random() - 0.5);
+  renderPool();
+}
+
+function useHint() {
+  if (coins < 10) { sfxError(); alert("提示点不足啦！猜对关卡可获得奖励~"); return; }
+  const ans = levels[currentIdx].answer;
+  const targetIdx = selected.findIndex((item, idx) => !item || item.char !== ans[idx]);
+  if (targetIdx === -1) return;
+
+  if (selected[targetIdx]) { selected[targetIdx].used = false; selected[targetIdx] = null; }
+  const neededChar = ans[targetIdx];
+  let tile = poolChars.find(p => p.char === neededChar && !p.used);
+  if (!tile) {
+    const otherIdx = selected.findIndex(s => s && s.char === neededChar);
+    if (otherIdx !== -1) { tile = selected[otherIdx]; selected[otherIdx] = null; }
+  }
+  if (tile) {
+    sfxTap();
+    coins -= 10;
+    localStorage.setItem("lyb_coins", coins);
+    document.getElementById("coins").textContent = coins;
+    tile.used = true;
+    selected[targetIdx] = tile;
+    renderSlots();
+    renderPool();
+    checkAnswer();
+  }
+}
+
+function checkAnswer() {
+  if (selected.includes(null)) return;
+  const guess = selected.map(s => s.char).join("");
+  const ans = levels[currentIdx].answer;
+  const slotEls = document.querySelectorAll(".slot");
+
+  if (guess === ans) {
+    sfxWin();
+    launchConfetti();
+    slotEls.forEach(el => el.classList.add("correct"));
+    if (!hasMistake) combo++; else combo = 1;
+    const reward = combo >= 3 ? 10 : 5;
+    coins += reward;
+    if (currentIdx + 1 > maxUnlocked && currentIdx + 1 < levels.length) {
+      maxUnlocked = currentIdx + 1;
+      localStorage.setItem("lyb_max", maxUnlocked);
+    }
+    localStorage.setItem("lyb_coins", coins);
+
+    setTimeout(() => {
+      document.getElementById("win-title").textContent = combo >= 3 ? `🔥 ${combo}连胜！+${reward}提示点` : `🎉 猜对啦！+${reward}提示点`;
+      document.getElementById("win-desc").innerHTML = `正确答案：<strong style="color:#38bdf8;font-size:18px">${ans}</strong><br><br>${levels[currentIdx].desc}`;
+      document.getElementById("win-modal").classList.add("show");
+    }, 350);
+  } else {
+    sfxError();
+    hasMistake = true;
+    combo = 0;
+    document.getElementById("combo-tag").classList.remove("active");
+    slotEls.forEach(el => el.classList.add("error"));
+    setTimeout(() => slotEls.forEach(el => el.classList.remove("error")), 400);
+  }
+}
+
+function nextLevel() {
+  sfxTap();
+  document.getElementById("win-modal").classList.remove("show");
+  currentIdx = (currentIdx + 1) % levels.length;
+  localStorage.setItem("lyb_lv", currentIdx);
+  initLevel();
+}
+
+function openLevelModal() {
+  sfxTap();
+  const grid = document.getElementById("level-grid");
+  grid.innerHTML = levels.map((_, i) => {
+    const unlocked = i <= maxUnlocked;
+    const cls = i === currentIdx ? 'current' : (unlocked ? 'unlocked' : 'locked');
+    return `<div class="lv-cell ${cls}" onclick="${unlocked ? `jumpLevel(${i})` : ''}">${unlocked ? i + 1 : '🔒'}</div>`;
+  }).join("");
+  document.getElementById("level-modal").classList.add("show");
+}
+function closeLevelModal() { sfxTap(); document.getElementById("level-modal").classList.remove("show"); }
+function jumpLevel(i) {
+  currentIdx = i;
+  localStorage.setItem("lyb_lv", currentI
