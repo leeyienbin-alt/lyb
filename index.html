@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>灵犀猜词 · 精装版</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(circle at top right, #312e81 0%, #0f172a 55%, #020617 100%);
+    color: #f8fafc; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 14px;
+  }
+  .app { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 14px; }
+  .top-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    background: rgba(30, 41, 59, 0.78); border: 1px solid rgba(255,255,255,0.12);
+    padding: 10px 14px; border-radius: 18px;
+  }
+  .rank-box { display: flex; flex-direction: column; gap: 3px; }
+  .rank-title { font-size: 11px; color: #a5b4fc; font-weight: 600; }
+  .level-btn {
+    background: rgba(56, 189, 248, 0.18); border: 1px solid rgba(56, 189, 248, 0.4);
+    color: #7dd3fc; padding: 4px 10px; border-radius: 10px; font-size: 13px; font-weight: bold;
+  }
+  .top-right { display: flex; align-items: center; gap: 8px; }
+  .coin-pill {
+    background: rgba(251, 191, 36, 0.16); border: 1px solid rgba(251, 191, 36, 0.4);
+    color: #fbbf24; padding: 6px 12px; border-radius: 14px; font-size: 14px; font-weight: bold;
+  }
+  .sound-btn {
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
+    color: #fff; width: 34px; height: 34px; border-radius: 12px; font-size: 16px;
+  }
+  .progress-wrap { display: flex; align-items: center; gap: 10px; padding: 0 4px; }
+  .progress-bar { flex: 1; height: 6px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #818cf8); width: 3%; transition: width 0.4s; }
+  .combo-tag { font-size: 12px; font-weight: bold; color: #f472b6; background: rgba(244,114,182,0.15); padding: 2px 8px; border-radius: 8px; opacity: 0; }
+  .combo-tag.active { opacity: 1; }
+  .clue-card {
+    background: linear-gradient(160deg, rgba(30,41,59,0.85), rgba(15,23,42,0.9));
+    border: 1px solid rgba(129, 140, 248, 0.25); border-radius: 22px; padding: 18px 14px;
+  }
+  .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 12px; color: #94a3b8; }
+  .tag-badge { background: rgba(129, 140, 248, 0.2); color: #c7d2fe; padding: 2px 8px; border-radius: 6px; font-weight: bold; }
+  .clues-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .clue-box {
+    background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.28);
+    border-radius: 14px; padding: 13px 8px; text-align: center; font-size: 16px; font-weight: 700; color: #e0f2fe;
+  }
+  .slots-area { display: flex; justify-content: center; gap: 10px; margin: 4px 0; }
+  .slot {
+    width: 54px; height: 54px; background: rgba(15, 23, 42, 0.85);
+    border: 2px dashed rgba(148, 163, 184, 0.45); border-radius: 14px;
+    display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800; color: #fff;
+  }
+  .slot.filled { border: 2px solid #38bdf8; background: linear-gradient(180deg, #0284c7, #0369a1); }
+  .slot.error { border-color: #f87171; background: #991b1b; }
+  .slot.correct { border-color: #4ade80; background: #15803d; }
+  .action-row { display: flex; justify-content: center; gap: 10px; }
+  .btn { border: none; border-radius: 12px; padding: 10px 14px; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 5px; }
+  .btn-clear { background: #334155; color: #e2e8f0; }
+  .btn-hint { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; }
+  .btn-shuffle { background: rgba(129, 140, 248, 0.2); color: #c7d2fe; border: 1px solid rgba(129, 140, 248, 0.3); }
+  .keyboard {
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px;
+    background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(255,255,255,0.08); padding: 12px; border-radius: 20px;
+  }
+  .key {
+    aspect-ratio: 1; background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
+    color: #0f172a; border-radius: 11px; display: flex; align-items: center; justify-content: center;
+    font-size: 20px; font-weight: 800; box-shadow: 0 4px 0 #64748b;
+  }
+  .key.used { opacity: 0.15; pointer-events: none; }
+  .modal {
+    position: fixed; inset: 0; background: rgba(2, 6, 23, 0.85);
+    display: none; align-items: center; justify-content: center; padding: 20px; z-index: 20;
+  }
+  .modal.show { display: flex; }
+  .modal-card {
+    background: #1e293b; border: 1px solid rgba(129, 140, 248, 0.35);
+    border-radius: 24px; padding: 24px 20px; width: 100%; max-width: 350px; text-align: center;
+  }
+  .modal-card h2 { color: #4ade80; font-size: 22px; margin-bottom: 8px; }
+  .modal-card p { color: #cbd5e1; font-size: 14px; line-height: 1.6; margin-bottom: 18px; }
+  .btn-primary { background: #22c55e; color: #fff; width: 100%; justify-content: center; padding: 13px; font-size: 16px; border-radius: 14px; }
+  .level-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; max-height: 260px; overflow-y: auto; margin: 14px 0; padding: 4px; }
+  .lv-cell { aspect-ratio: 1; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px; background: #334155; color: #94a3b8; }
+  .lv-cell.unlocked { background: rgba(56, 189, 248, 0.2); color: #e0f2fe; border: 1px solid rgba(56, 189, 248, 0.4); }
+  .lv-cell.current { background: #38bdf8; color: #0f172a; }
+  .lv-cell.locked { opacity: 0.4; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top-bar">
+    <div class="rank-box">
+      <span class="rank-title" id="rank-text">🏅 头衔：文字萌新</span>
+      <button class="level-btn" id="open-lv-btn">第 <span id="lv-num">1</span> / 30 关 ▾</button>
+    </div>
+    <div class="top-right">
+      <div class="coin-pill">💡 <span id="coins">40</span></div>
+      <button class="sound-btn" id="sound-toggle">🔊</button>
+    </div>
+  </div>
+  <div class="progress-wrap">
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    <div class="combo-tag" id="combo-tag">🔥 2连胜</div>
+  </div>
+  <div class="clue-card">
+    <div class="card-header">
+      <span>猜出 4 个线索指向的词语</span>
+      <span class="tag-badge" id="category-tag">传统节日</span>
+    </div>
+    <div class="clues-grid" id="clues"></div>
+  </div>
+  <div class="slots-area" id="slots"></div>
+  <div class="action-row">
+    <button class="btn btn-clear" id="btn-clear">🗑️ 清空</button>
+    <button class="btn btn-shuffle" id="btn-shuffle">🔀 洗牌</button>
+    <button class="btn btn-hint" id="btn-hint">💡 提示 (-10)</button>
+  </div>
+  <div class="keyboard" id="pool"></div>
+</div>
+<div class="modal" id="win-modal">
+  <div class="modal-card">
+    <h2 id="win-title">🎉 太棒了！</h2>
+    <p id="win-desc"></p>
+    <button class="btn btn-primary" id="btn-next">挑战下一关 ➔</button>
+  </div>
+</div>
+<div class="modal" id="level-modal">
+  <div class="modal-card">
+    <h2 style="color:#38bdf8">选择关卡</h2>
+    <p style="margin-bottom:6px">点击已解锁的关卡可随时重玩</p>
+    <div class="level-grid" id="level-grid"></div>
+    <button class="btn btn-clear" style="width:100%;justify-content:center;padding:12px" id="btn-close-lv">关闭</button>
+  </div>
+</div>
+<script>
+(function(){
+  var L = [
+    ["中秋节","传统节日",["满月","桂花","团圆","月饼"],"农历八月十五，华人传统的团圆佳节。"],
+    ["椰浆饭","大马美食",["香蕉叶","参巴酱","花生江鱼仔","国民早餐"],"Nasi Lemak，马来西亚最具代表性的经典美食！"],
+    ["图书馆","生活场所",["保持安静","借阅证","书架","自习室"],"收藏和借阅图书资料的公共文化场所。"],
+    ["咖啡","饮品文化",["提神醒脑","烘焙豆","拿铁","微苦醇香"],"由烘焙磨粉的咖啡豆制作而成的饮品。"],
+    ["双子塔","世界地标",["吉隆坡","八十八层","空中天桥","石油大厦"],"Petronas Twin Towers，吉隆坡最著名的摩天大楼。"],
+    ["熊猫","自然动物",["爱吃竹子","黑白配色","四川","国宝级"],"中国特有的珍稀动物，圆滚滚十分可爱。"],
+    ["彩虹","自然现象",["雨后天晴","七种颜色","半圆拱桥","阳光折射"],"气象中的一种光学现象，常出现在雨后。"],
+    ["肉骨茶","大马美食",["药材汤底","排骨","油条","巴生名产"],"Bak Kut Teh，香浓滋补的南洋经典美食。"],
+    ["宇航员","职业探索",["浩瀚太空","火箭发射","失重漂浮","空间站"],"驾驶或乘坐航天器进入太空的专业人员。"],
+    ["火锅","美食盛宴",["咕嘟沸腾","毛肚鸭肠","麻酱蘸料","鸳鸯锅底"],"边煮边吃的传统美食，聚会首选。"],
+    ["猫山王","热带水果",["果中之王","金黄果肉","浓烈香气","彭亨劳勿"],"马来西亚顶级榴莲品种，口感绵密回甘。"],
+    ["长城","历史奇迹",["蜿蜒万里","烽火台","八达岭","世界奇迹"],"古代伟大的军事防御工程。"],
+    ["电影院","休闲娱乐",["爆米花","超大银幕","检票入场","3D眼镜"],"放映电影供观众欣赏的娱乐场所。"],
+    ["潜水","户外运动",["氧气瓶","珊瑚礁","仙本那","脚蹼面镜"],"在水下探索海洋世界、观赏珊瑚的活动。"],
+    ["马拉松","体育竞技",["四十二公里","极限耐力","跑鞋","沿途补给"],"考验意志与耐力的长跑比赛项目。"],
+    ["拉茶","大马饮品",["Teh Tarik","绵密泡沫","高空倾倒","嘛嘛档"],"马来西亚国民饮品，拉得越高泡沫越丰富！"],
+    ["萤火虫","自然生物",["夏夜草丛","点点微光","腹部发光","童话森林"],"腹部末端能发出荧光的小型甲虫。"],
+    ["交响乐","艺术殿堂",["指挥棒","小提琴","音乐厅","四个乐章"],"由大型管弦乐队演奏的多乐章器乐套曲。"],
+    ["摩天轮","游乐设施",["游乐园","高空俯瞰","浪漫夜景","缓慢旋转"],"一种大型转轮状的机械建筑设施。"],
+    ["故宫","名胜古迹",["紫禁城","红墙黄瓦","北京中轴","明清皇宫"],"明清两代的皇家宫殿，世界五大宫之首。"],
+    ["红树林","自然生态",["海岸潮间带","丹绒比艾","防风固堤","弹涂鱼"],"生长在热带海岸潮间带的木本植物群落。"],
+    ["巧克力","甜蜜滋味",["可可豆","丝滑融化","情人节","黑巧白巧"],"以可可浆和可可脂为主要原料制成的甜品。"],
+    ["键盘","数码科技",["敲击打字","回车键","机械青轴","快捷键"],"操作电脑运行的一种指令和数据输入装置。"],
+    ["马六甲","历史古城",["鸡场街","红屋广场","海峡通道","郑和下西洋"],"历史悠久的古城，拥有丰富的多元文化遗产。"],
+    ["空调","居家生活",["夏日续命","遥控器","冷暖气流","二十六度"],"调节室内空气温度与湿度的家用电器。"],
+    ["极光","宇宙奇观",["高纬度夜空","绿色光带","太阳风","北欧冰岛"],"太阳带电粒子流进入地球磁场产生的绚丽光辉。"],
+    ["时间","哲理思考",["滴答钟表","一去不返","分秒必争","过去与未来"],"世间最公平也最宝贵的财富。"],
+    ["乐高","益智玩具",["塑料积木","自由拼装","丹麦品牌","颗粒卡扣"],"风靡全球的拼插类益智积木玩具。"],
+    ["图书馆","知识海洋",["浩瀚书海","检索目录","静谧时光","借还书台"],"充满书香与智慧的公共学习空间。"],
+    ["梦想","终极通关",["初心不改","星辰大海","坚持努力","终会实现"],"恭喜通关全部 30 关！愿你的每一个梦想都能成真！"]
+  ];
+  var F = "天地玄黄宇宙洪荒日月盈昃辰宿列张寒来暑往秋收冬藏云腾致雨露结为霜金生丽水玉出昆冈剑号巨阙珠称夜光海咸河淡鳞潜羽翔龙师火帝鸟官人皇始制文字乃服衣裳";
+  var cur = parseInt(localStorage.getItem("lyb_lv")||"0",10)||0;
+  var maxU = parseInt(localStorage.getItem("lyb_max")||"0",10)||0;
+  var coins = parseInt(localStorage.getItem("lyb_coins")||"40",10);
+  if(isNaN(coins)) coins = 40;
+  if(cur >= L.length) cur = 0;
+  var combo = 0, soundOn = true, errFlag = false, sel = [], pool = [], actx = null;
+
+  function tone(f,t,d,v){
+    if(!soundOn) return;
+    try{
+      if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)();
+      if(actx.state==="suspended") actx.resume();
+      var o=actx.createOscillator(), g=actx.createGain();
+      o.type=t; o.frequency.setValueAtTime(f,actx.currentTime);
+      g.gain.setValueAtTime(v||0.14,actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+d);
+      o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime+d);
+    }catch(e){}
+  }
+  function rank(n){ return n>=25?"👑 词库之神":n>=18?"💎 猜词大师":n>=10?"🔥 联想达人":n>=5?"⭐ 进阶学徒":"🏅 文字萌新"; }
+  function $(id){ return document.getElementById(id); }
+
+  function render(){
+    errFlag = false;
+    var item = L[cur];
+    $("lv-num").textContent = cur + 1;
+    $("coins").textContent = coins;
+    $("rank-text").textContent = "🏅 头衔：" + rank(maxU);
+    $("category-tag").textContent = item[1];
+    $("progress-fill").style.width = (((maxU+1)/L.length)*100) + "%";
+    var cb = $("combo-tag");
+    if(combo>=2){ cb.textContent = "🔥 "+combo+"连胜"; cb.classList.add("active"); } else cb.classList.remove("active");
+
+    var cl = $("clues"); cl.innerHTML = "";
+    item[2].forEach(function(w){
+      var d = document.createElement("div"); d.className = "clue-box"; d.textContent = w; cl.appendChild(d);
+    });
+    sel = new Array(item[0].length).fill(null);
+    drawSlots();
+
+    var chs = item[0].split("");
+    while(chs.length < 18){
+      var r = F[Math.floor(Math.random()*F.length)];
+      if(chs.indexOf(r) === -1) chs.push(r);
+    }
+    chs.sort(function(){ return Math.random()-0.5; });
+    pool = chs.map(function(c,i){ return {id:i, c:c, u:false}; });
+    drawPool();
+  }
+
+  function drawSlots(){
+    var s = $("slots"); s.innerHTML = "";
+    sel.forEach(function(it, idx){
+      var d = document.createElement("div");
+      d.className = "slot" + (it ? " filled" : "");
+      d.textContent = it ? it.c : "";
+      d.onclick = function(){
+        if(!sel[idx]) return;
+        tone(340,"triangle",0.08,0.1);
+        sel[idx].u = false; sel[idx] = null;
+        drawSlots(); drawPool();
+      };
+      s.appendChild(d);
+    });
+  }
+
+  function drawPool(){
+    var p = $("pool"); p.innerHTML = "";
+    pool.forEach(function(it){
+      var d = document.createElement("div");
+      d.className = "key" + (it.u ? " used" : "");
+      d.textContent = it.c;
+      d.onclick = function(){
+        var ei = sel.indexOf(null);
+        if(ei === -1 || it.u) return;
+        tone(520,"sine",0.08,0.12);
+        if(navigator.vibrate) navigator.vibrate(12);
+        it.u = true; sel[ei] = it;
+        drawSlots(); drawPool(); verify();
+      };
+      p.appendChild(d);
+    });
+  }
+
+  function verify(){
+    if(sel.indexOf(null) !== -1) return;
+    var g = sel.map(function(x){ return x.c; }).join("");
+    var ans = L[cur][0];
+    var els = document.querySelectorAll(".slot");
+    if(g === ans){
+      [523,659,784,1046].forEach(function(f,i){ setTimeout(function(){ tone(f,"triangle",0.22,0.16); }, i*80); });
+      if(navigator.vibrate) navigator.vibrate([30,50,60]);
+      els.forEach(function(e){ e.classList.add("correct"); });
+      combo = errFlag ? 1 : combo + 1;
+      var rw = combo >= 3 ? 10 : 5;
+      coins += rw;
+      if(cur+1 > maxU && cur+1 < L.length){ maxU = cur+1; localStorage.setItem("lyb_max", maxU); }
+      localStorage.setItem("lyb_coins", coins);
+      setTimeout(function(){
+        $("win-title").textContent = combo>=3 ? ("🔥 "+combo+"连胜！+"+rw+"提示点") : ("🎉 猜对啦！+"+rw+"提示点");
+        $("win-desc").innerHTML = '正确答案：<strong style="color:#38bdf8;font-size:18px">'+ans+'</strong><br><br>'+L[cur][3];
+        $("win-modal").classList.add("show");
+      }, 300);
+    } else {
+      tone(160,"sawtooth",0.25,0.15);
+      if(navigator.vibrate) navigator.vibrate([40,40,40]);
+      errFlag = true; combo = 0; $("combo-tag").classList.remove("active");
+      els.forEach(function(e){ e.classList.add("error"); });
+      setTimeout(function(){ els.forEach(function(e){ e.classList.remove("error"); }); }, 400);
+    }
+  }
+
+  $("sound-toggle").onclick = function(){ soundOn = !soundOn; this.textContent = soundOn ? "🔊" : "🔇"; };
+  $("btn-clear").onclick = function(){
+    tone(340,"triangle",0.08,0.1);
+    sel.forEach(function(t,i){ if(t) t.u = false; sel[i] = null; });
+    drawSlots(); drawPool();
+  };
+  $("btn-shuffle").onclick = function(){
+    tone(520,"sine",0.08,0.12);
+    pool.sort(function(){ return Math.random()-0.5; });
+    drawPool();
+  };
+  $("btn-hint").onclick = function(){
+    if(coins < 10){ tone(160,"sawtooth",0.2,0.12); alert("提示点不足啦！"); return; }
+    var ans = L[cur][0];
+    var ti = sel.findIndex(function(it,i){ return !it || it.c !== ans[i]; });
+    if(ti === -1) return;
+    if(sel[ti]){ sel[ti].u = false; sel[ti] = null; }
+    var need = ans[ti];
+    var tile = pool.find(function(p){ return p.c === need && !p.u; });
+    if(!tile){
+      var oi = sel.findIndex(function(s){ return s && s.c === need; });
+      if(oi !== -1){ tile = sel[oi]; sel[oi] = null; }
+    }
+    if(tile){
+      tone(520,"sine",0.08,0.12);
+      coins -= 10; localStorage.setItem("lyb_coins", coins); $("coins").textContent = coins;
+      tile.u = true; sel[ti] = tile; drawSlots(); drawPool(); verify();
+    }
+  };
+  $("btn-next").onclick = function(){
+    $("win-modal").classList.remove("show");
+    cur = (cur + 1) % L.length; localStorage.setItem("lyb_lv", cur); render();
+  };
+  $("open-lv-btn").onclick = function(){
+    var g = $("level-grid"); g.innerHTML = "";
+    L.forEach(function(_,i){
+      var un = i <= maxU;
+      var c = document.createElement("div");
+      c.className = "lv-cell " + (i===cur?"current":(un?"unlocked":"locked"));
+      c.textContent = un ? (i+1) : "🔒";
+      if(un) c.onclick = function(){ cur = i; localStorage.setItem("lyb_lv", cur); $("level-modal").classList.remove("show"); render(); };
+      g.appendChild(c);
+    });
+    $("level-modal").classList.add("show");
+  };
+  $("btn-close-lv").onclick = function(){ $("level-modal").classList.remove("show"); };
+
+  render();
+})();
+</script>
+</body>
+</html>
