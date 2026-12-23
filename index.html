@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>奇幻像素防线 · 宽屏版</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #070b14; color: #f8fafc; font-family: sans-serif;
+  }
+  .screen {
+    width: 100%; height: 100%; display: none;
+    flex-direction: column; justify-content: space-between;
+  }
+  .screen.active { display: flex; }
+
+  /* 预留大厅基础界面 */
+  .lobby {
+    align-items: center; justify-content: center; gap: 18px; padding: 20px;
+    background: radial-gradient(circle at center, #1e293b 0%, #070b14 100%);
+  }
+  .lobby h1 {
+    font-size: 28px; color: #fbbf24; text-shadow: 0 3px 0 #78350f;
+    letter-spacing: 2px;
+  }
+  .lobby-sub { font-size: 13px; color: #94a3b8; }
+  .map-list { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .map-card {
+    width: 145px; background: #1e293b; border: 2px solid #475569;
+    border-radius: 14px; padding: 14px 10px; text-align: center;
+    box-shadow: 0 4px 0 #0f172a;
+  }
+  .map-card.cur { border-color: #38bdf8; background: #0f172a; }
+  .map-card h3 { font-size: 15px; color: #e2e8f0; margin-bottom: 4px; }
+  .map-card p { font-size: 11px; color: #38bdf8; }
+
+  /* 战斗顶部状态栏 */
+  .hud {
+    display: flex; justify-content: space-between; align-items: center;
+    background: rgba(15, 23, 42, 0.95); border-bottom: 2px solid #334155;
+    padding: 6px 12px; font-size: 13px; font-weight: bold; height: 42px;
+  }
+  .hud-left, .hud-right { display: flex; align-items: center; gap: 10px; }
+  .h-btn {
+    background: #1e293b; border: 1px solid #475569; color: #fff;
+    padding: 4px 9px; border-radius: 7px; font-size: 11px; font-weight: bold;
+  }
+  .h-btn.ready { background: #0284c7; border-color: #7dd3fc; }
+
+  /* 宽屏大视野画布区 */
+  .stage {
+    position: relative; flex: 1; width: 100%;
+    display: flex; align-items: center; justify-content: center;
+    background: #050811; overflow: hidden;
+  }
+  canvas {
+    width: 100%; height: 100%; max-width: 900px; max-height: 500px;
+    image-rendering: pixelated; display: block;
+  }
+
+  /* 底部操作栏 */
+  .dock {
+    height: 68px; background: rgba(15, 23, 42, 0.96);
+    border-top: 2px solid #334155; padding: 6px 12px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .tip { color: #94a3b8; font-size: 13px; }
+  .shop { display: flex; gap: 8px; width: 100%; max-width: 560px; justify-content: center; }
+  .card {
+    flex: 1; max-width: 130px; background: #1e293b; border: 1px solid #475569;
+    border-radius: 10px; padding: 4px 6px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .card.no { opacity: 0.35; }
+  .card-info { display: flex; flex-direction: column; text-align: left; }
+  .card-name { font-size: 12px; font-weight: bold; color: #f8fafc; }
+  .card-cost { font-size: 11px; color: #fbbf24; font-weight: bold; }
+
+  .upg-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    width: 100%; max-width: 520px; gap: 10px;
+  }
+  .btn { padding: 8px 14px; border-radius: 9px; font-size: 12px; font-weight: bold; }
+  .ok { background: #22c55e; color: #052e16; box-shadow: 0 2px 0 #14532d; }
+  .no { background: #334155; color: #64748b; }
+  .del { background: #ef4444; color: #fff; box-shadow: 0 2px 0 #7f1d1d; }
+
+  /* 关卡结算三按钮弹窗 */
+  .modal {
+    position: absolute; inset: 0; background: rgba(5, 8, 17, 0.88);
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; text-align: center; padding: 16px; z-index: 20;
+  }
+  .modal.show { display: flex; }
+  .modal h2 { font-size: 26px; color: #fbbf24; }
+  .modal p { font-size: 14px; color: #cbd5e1; }
+  .end-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .e-btn {
+    padding: 11px 20px; border-radius: 11px; font-size: 14px; font-weight: bold;
+    border: 2px solid transparent;
+  }
+  .e-1 { background: #0284c7; border-color: #7dd3fc; color: #fff; }
+  .e-2 { background: #22c55e; border-color: #86efac; color: #052e16; }
+  .e-3 { background: #334155; border-color: #94a3b8; color: #fff; }
+</style>
+</head>
+<body>
+
+<!-- 预留大厅界面 -->
+<div class="screen lobby" id="scr-lobby">
+  <h1>⚔️ 奇幻像素防线</h1>
+  <div class="lobby-sub">选择关卡进入宽屏战场（建议手机横屏游玩体验最佳）</div>
+  <div class="map-list" id="lobby-maps"></div>
+</div>
+
+<!-- 宽屏战斗界面（默认直接进入第1关开打） -->
+<div class="screen active" id="scr-game">
+  <div class="hud">
+    <div class="hud-left">
+      <div class="h-btn" onclick="goLobby()">🏠大厅</div>
+      <span style="color:#a5b4fc" id="lv-name">第1关·翡翠古道</span>
+      <span style="color:#fbbf24">💰<b id="g">180</b></span>
+      <span style="color:#38bdf8">🌊<b id="wv">1</b>/20波</span>
+      <span style="color:#f87171">❤️<b id="hp">15</b></span>
+    </div>
+    <div class="hud-right">
+      <div class="h-btn" id="sk" onclick="skipW()">⏭下一波</div>
+      <div class="h-btn" id="sp" onclick="togSp()">1x</div>
+      <div class="h-btn" id="mt" onclick="togMt()">🔊</div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <canvas id="cv" width="640" height="360" onclick="tapCv(event)"></canvas>
+    <div class="modal" id="end-box">
+      <h2 id="end-t">🏆 关卡胜利！</h2>
+      <p id="end-d">成功守住全部 20 波进攻！</p>
+      <div class="end-btns">
+        <div class="e-btn e-1" onclick="btnReplay()">1. 🔄 重播</div>
+        <div class="e-btn e-2" id="btn-next" onclick="btnNextLv()">2. ➡️ 下一个</div>
+        <div class="e-btn e-3" onclick="goLobby()">3. 🏠 大厅</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dock" id="dock">
+    <div class="tip">👆 点击草地/石台空位部署手持武器的像素英雄！</div>
+  </div>
+</div>
+
+<script>
+var cv = document.getElementById("cv");
+var cx = cv.getContext("2d");
+var T = 40;
+var COLS = 16;
+var ROWS = 9;
+var MW = 20;
+var tick = 0;
+
+// 3 张不同主题的宽屏像素地图 (0=可建高台, 1=石板路, 2=传送门, 3=主堡, 4=树木/水晶装饰, 5=流水)
+var MAPS = [
+  {
+    name: "第1关·翡翠古道",
+    theme: { bg: "#14532d", tile: "#166534", top: "#22c55e", road: "#475569", edge: "#94a3b8" },
+    grid: [
+      [4,0,0,0,0,4,0,0,0,0,4,0,0,0,5,5],
+      [2,1,1,1,1,0,0,1,1,1,1,1,0,0,5,5],
+      [4,0,0,0,1,0,0,1,0,0,0,1,0,4,0,5],
+      [0,0,4,0,1,1,1,1,0,4,0,1,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0],
+      [5,5,0,1,1,1,1,1,1,0,0,0,0,0,1,0],
+      [5,5,0,1,0,0,0,0,1,0,4,0,0,0,1,4],
+      [5,0,0,1,1,1,1,0,1,1,1,1,1,1,3,0],
+      [4,0,0,0,4,0,0,0,0,4,0,0,0,4,0,4]
+    ],
+    path: [
+      [20,60],[180,60],[180,140],[300,140],[300,60],[460,60],
+      [460,180],[580,180],[580,300],[340,300],[340,220],[140,220],
+      [140,300],[260,300]
+    ]
+  },
+  {
+    name: "第2关·幽暗沼泽",
+    theme: { bg: "#1e1b4b", tile: "#312e81", top: "#6366f1", road: "#334155", edge: "#64748b" },
+    grid: [
+      [4,0,0,5,5,0,0,0,0,0,0,4,0,0,0,4],
+      [0,0,0,5,5,0,1,1,1,1,1,1,1,0,0,0],
+      [2,1,1,1,0,0,1,0,0,0,0,0,1,0,4,0],
+      [0,0,0,1,0,0,1,0,4,0,0,0,1,0,0,0],
+      [0,4,0,1,1,1,1,0,0,0,1,1,1,0,5,5],
+      [0,0,0,0,0,0,0,0,4,0,1,0,0,0,5,5],
+      [5,5,0,1,1,1,1,1,1,1,1,0,4,0,0,0],
+      [5,5,0,1,0,0,0,0,0,0,0,0,1,1,3,0],
+      [4,0,0,1,1,1,1,1,1,1,1,1,1,0,0,4]
+    ],
+    path: [
+      [20,100],[140,100],[140,180],[260,180],[260,60],[500,60],
+      [500,180],[420,180],[420,260],[140,260],[140,340],[500,340],
+      [500,300],[580,300]
+    ]
+  },
+  {
+    name: "第3关·熔岩裂谷",
+    theme: { bg: "#450a0a", tile: "#7f1d1d", top: "#ef4444", road: "#292524", edge: "#78716c" },
+    grid: [
+      [4,0,0,0,0,0,0,5,5,0,0,0,0,0,0,4],
+      [0,0,1,1,1,1,0,5,5,0,1,1,1,1,0,0],
+      [2,1,1,0,0,1,0,0,0,0,1,0,0,1,1,0],
+      [0,0,0,4,0,1,1,1,1,1,1,0,4,0,1,0],
+      [5,5,0,0,0,0,0,0,0,0,0,0,0,0,1,0],
+      [5,5,0,1,1,1,1,1,1,1,1,1,1,1,1,0],
+      [0,0,0,1,0,0,0,4,0,0,0,0,0,0,0,4],
+      [0,4,0,1,1,1,1,1,1,1,1,1,1,1,3,0],
+      [4,0,0,0,0,5,5,0,0,0,0,4,0,0,0,4]
+    ],
+    path: [
+      [20,100],[100,100],[100,60],[220,60],[220,140],[420,140],
+      [420,60],[540,60],[540,100],[580,100],[580,220],[140,220],
+      [140,300],[580,300]
+    ]
+  }
+];
+
+// 修正第1关路径末端坐标与主堡(14,7)对齐
+MAPS[0].path = [
+  [20,60],[180,60],[180,140],[300,140],[300,60],[460,60],
+  [460,180],[580,180],[580,300],[340,300],[340,220],[140,220],
+  [140,300],[340,300],[340,220],[580,220],[580,300]
+];
+// 精简第1关清晰路线到主堡(14,7 -> x:580, y:300)
+MAPS[0].grid = [
+  [4,0,0,0,0,4,0,0,0,0,4,0,0,0,5,5],
+  [2,1,1,1,1,0,0,1,1,1,1,1,0,0,5,5],
+  [4,0,0,0,1,0,0,1,0,0,0,1,0,4,0,5],
+  [0,0,4,0,1,1,1,1,0,4,0,1,0,0,0,0],
+  [0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0],
+  [5,5,0,1,1,1,1,1,1,0,0,0,0,0,1,0],
+  [5,5,0,1,0,0,0,0,1,0,4,0,0,0,1,4],
+  [5,0,0,1,1,1,1,0,1,1,1,1,1,1,3,0],
+  [4,0,0,0,4,0,0,0,0,4,0,0,0,4,0,4]
+];
+MAPS[0].path = [
+  [20,60],[180,60],[180,140],[300,140],[300,60],[460,60],
+  [460,180],[580,180],[580,300],[340,300],[340,220],[140,220],
+  [140,300],[260,300],[260,220],[340,220],[340,300],[580,300]
+];
+MAPS[0].grid[7][6] = 1;
+MAPS[0].grid[6][6] = 1;
+
+var TP = [
+  { n: "像素剑士", c: 50,  cl: "#38bdf8", dk: "#0369a1", r: 95,  rt: 22, d: 16, sp: 0,  sl: 0 },
+  { n: "寒冰法师", c: 75,  cl: "#22d3ee", dk: "#0e7490", r: 95,  rt: 42, d: 10, sp: 50, sl: 95 },
+  { n: "狙击游侠", c: 100, cl: "#c084fc", dk: "#6b21a8", r: 155, rt: 52, d: 60, sp: 0,  sl: 0 },
+  { n: "重装炮手", c: 120, cl: "#fb923c", dk: "#9a3412", r: 115, rt: 62, d: 42, sp: 62, sl: 0 }
+];
+
+var curMapIdx = 0;
+var unlockedMap = 0;
+var g = 180, hp = 15, wv = 1, spd = 1, mt = 0, run = 1;
+var tw = [], en = [], bl = [], fx = [], beams = [], slashes = [], sel = null, sq = [];
+var st = 0, wc = 0, wn = 0;
+
+function bp(f) {
+  if (mt) return;
+  try {
+    var A = window.AudioContext || window.webkitAudioContext;
+    if (!A) return;
+    var a = new A();
+    var o = a.createOscillator();
+    var gn = a.createGain();
+    o.frequency.value = f;
+    gn.gain.value = 0.04;
+    o.connect(gn);
+    gn.connect(a.destination);
+    o.start();
+    o.stop(a.currentTime + 0.06);
+  } catch (err) {}
+}
+
+// 绘制手持专属武器 + 活灵活现动作的奇幻像素英雄
+function drHero(c, id, x, y, ang, sc, lv, animT, faceLeft) {
+  c.save();
+  c.translate(x, y);
+  c.scale(sc, sc);
+
+  // 待机呼吸上下浮动
+  var breath = Math.sin(tick * 0.12 + x) * 1.2;
+
+  // 脚下像素阴影与符文底座
+  c.fillStyle = "rgba(0,0,0,0.45)";
+  c.fillRect(-10, 10, 20, 5);
+  if (lv >= 5) {
+    c.strokeStyle = "#fbbf24";
+    c.lineWidth = 1.5;
+    c.strokeRect(-12, 8, 24, 7);
+  }
+
+  c.save();
+  if (faceLeft) c.scale(-1, 1);
+  c.translate(0, breath);
+
+  // 满级金色觉醒气场
+  if (lv >= 5) {
+    c.fillStyle = "rgba(251, 191, 36, 0.32)";
+    c.fillRect(-12, -16, 24, 24);
+  }
+
+  // 像素身体与战袍/铠甲
+  c.fillStyle = TP[id].dk;
+  c.fillRect(-6, -2, 12, 11);
+  c.fillStyle = TP[id].cl;
+  c.fillRect(-5, -1, 10, 7);
+
+  // 像素双腿（微动）
+  c.fillStyle = "#1e293b";
+  c.fillRect(-5, 9, 4, 4);
+  c.fillRect(1, 9, 4, 4);
+
+  // 像素头部与头盔/兜帽（非特定动漫角色）
+  c.fillStyle = "#fde68a";
+  c.fillRect(-5, -10, 10, 8);
+  c.fillStyle = "#0f172a";
+  c.fillRect(1, -7, 2, 2);
+
+  if (id === 0) {
+    // 骑士银蓝头盔 + 羽饰
+    c.fillStyle = "#94a3b8";
+    c.fillRect(-6, -13, 12, 4);
+    c.fillStyle = "#38bdf8";
+    c.fillRect(-7, -15, 4, 3);
+  } else if (id === 1) {
+    // 冰霜尖顶法师帽
+    c.fillStyle = "#0891b2";
+    c.fillRect(-7, -12, 14, 3);
+    c.fillRect(-4, -16, 8, 4);
+    c.fillRect(-2, -19, 4, 3);
+  } else if (id === 2) {
+    // 游侠绿色/紫色兜帽
+    c.fillStyle = "#581c87";
+    c.fillRect(-6, -12, 12, 4);
+    c.fillRect(-6, -10, 2, 7);
+  } else if (id === 3) {
+    // 重装铁卫钢盔
+    c.fillStyle = "#7c2d12";
+    c.fillRect(-6, -13, 12, 5);
+    c.fillStyle = "#fb923c";
+    c.fillRect(-2, -11, 6, 2);
+  }
+
+  // 手持专属武器 + 攻击动作（挥砍 / 举杖 / 瞄准后坐 / 架炮）
+  c.save();
+  c.translate(3, 2);
+  if (id === 0) {
+    // 像素剑士：挥剑劈砍动作
+    var swing = animT > 0 ? Math.sin((1 - animT / 10) * 3.14) * 1.9 - 0.5 : -0.4;
+    c.rotate(swing);
+    c.fillStyle = "#fbbf24";
+    c.fillRect(-1, -2, 4, 4);
+    c.fillStyle = lv >= 5 ? "#f59e0b" : "#e2e8f0";
+    c.fillRect(3, -1.5, 14, 3);
+    c.fillStyle = "#38bdf8";
+    c.fillRect(5, -0.5, 10, 1);
+  } else if (id === 1) {
+    // 寒冰法师：高举蓝宝石法杖施法动作
+    var lift = animT > 0 ? -0.6 : -0.15;
+    c.rotate(lift);
+    c.fillStyle = "#78350f";
+    c.fillRect(1, -12, 3, 18);
+    c.fillStyle = "#22d3ee";
+    c.fillRect(0, -16, 5, 5);
+    if (animT > 0) {
+      c.fillStyle = "#cffafe";
+      c.fillRect(-2, -18, 9, 9);
+    }
+  } else if (id === 2) {
+    // 狙击游侠：双手端长管猎魔弩/步枪 + 后坐力
+    var rec = animT > 0 ? -(animT * 0.4) : 0;
+    c.fillStyle = "#4c1d95";
+    c.fillRect(-2 + rec, -2, 16, 4);
+    c.fillStyle = "#e879f9";
+    c.fillRect(2 + rec, -4, 6, 2);
+    c.fillRect(12 + rec, -1.5, 5, 3);
+  } else if (id === 3) {
+    // 重装炮手：肩扛双管火箭炮 + 猛烈后坐
+    var rec2 = animT > 0 ? -(animT * 0.5) : 0;
+    c.fillStyle = "#334155";
+    c.fillRect(-4 + rec2, -6, 18, 6);
+    c.fillStyle = "#fb923c";
+    c.fillRect(12 + rec2, -7, 4, 8);
+  }
+  c.restore();
+  c.restore();
+  c.restore();
+}
+
+// 绘制带踏步摇摆动作与武器的奇幻像素魔物
+function drMob(c, m) {
+  c.save();
+  c.translate(m.x, m.y);
+  var r = m.r;
+  var stepBob = Math.abs(Math.sin(tick * 0.22 + m.id)) * 3;
+  var tilt = Math.sin(tick * 0.22 + m.id) * 0.14;
+
+  // 地面投影
+  c.fillStyle = "rgba(0,0,0,0.45)";
+  c.fillRect(-r * 0.8, r * 0.6, r * 1.6, 4);
+
+  c.translate(0, -stepBob);
+  c.rotate(tilt);
+
+  // 冰冻特效外框
+  if (m.sl > 0) {
+    c.strokeStyle = "#67e8f9";
+    c.lineWidth = 2;
+    c.strokeRect(-r - 2, -r - 2, (r + 2) * 2, (r + 2) * 2);
+  }
+
+  // 魔物像素躯干
+  c.fillStyle = m.sl > 0 ? "#06b6d4" : m.cl;
+  c.fillRect(-r * 0.75, -r * 0.75, r * 1.5, r * 1.5);
+  c.fillStyle = "rgba(0,0,0,0.25)";
+  c.fillRect(-r * 0.75, r * 0.2, r * 1.5, r * 0.55);
+
+  // 魔物双脚交替踏步
+  var leg = Math.sin(tick * 0.22 + m.id) * 2.5;
+  c.fillStyle = "#0f172a";
+  c.fillRect(-r * 0.5, r * 0.7 + leg, 4, 4);
+  c.fillRect(r * 0.2, r * 0.7 - leg, 4, 4);
+
+  // 魔物发光双眼
+  c.fillStyle = "#fef08a";
+  c.fillRect(-r * 0.45, -r * 0.25, 3, 3);
+  c.fillRect(r * 0.15, -r * 0.25, 3, 3);
+
+  // 精英/Boss 魔物手持战斧与王冠
+  if (m.b) {
+    c.fillStyle = "#fbbf24";
+    c.fillRect(-6, -r - 4, 12, 4);
+    c.fillStyle = "#94a3b8";
+    c.fillRect(r * 0.7, -r * 0.5, 3, r * 1.2);
+    c.fillStyle = "#ef4444";
+    c.fillRect(r * 0.7 - 2, -r * 0.6, 7, 5);
+  } else {
+    // 普通魔物手持小木棒
+    c.fillStyle = "#92400e";
+    c.fillRect(r * 0.65, -2, 3, 8);
+  }
+
+  c.restore();
+}
+
+function addFx(x, y, cl, cnt, ring) {
+  if (ring) {
+    fx.push({ x: x, y: y, r: 4, maxR: ring, cl: cl, life: 14, isRing: true });
+  }
+  for (var i = 0; i < cnt; i++) {
+    var ang = Math.random() * 6.28;
+    var sp = 1.2 + Math.random() * 3;
+    fx.push({
+      x: x, y: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+      cl: cl, life: 14, isRing: false
+    });
+  }
+}
+
+function renderLobby() {
+  var box = document.getElementById("lobby-maps");
+  box.innerHTML = "";
+  for (var i = 0; i < MAPS.length; i++) {
+    (function(idx) {
+      var m = MAPS[idx];
+      var locked = idx > unlockedMap;
+      var card = document.createElement("div");
+      card.className = "map-card" + (idx === curMapIdx ? " cur" : "");
+      card.style.opacity = locked ? "0.45" : "1";
+      card.innerHTML = "<h3>" + m.name + "</h3><p>" + (locked ? "🔒 通关上一关解锁" : "▶ 点击进入战场") + "</p>";
+      card.onclick = function() {
+        if (locked) return;
+        curMapIdx = idx;
+        startStage(idx);
+      };
+      box.appendChild(card);
+    })(i);
+  }
+}
+
+function goLobby() {
+  run = 0;
+  document.getElementById("end-box").className = "modal";
+  document.getElementById("scr-game").className = "screen";
+  document.getElementById("scr-lobby").className = "screen lobby active";
+  renderLobby();
+}
+
+function startStage(idx) {
+  curMapIdx = idx;
+  document.getElementById("scr-lobby").className = "screen lobby";
+  document.getElementById("scr-game").className = "screen active";
+  document.getElementById("lv-name").textContent = MAPS[idx].name;
+  reStart();
+}
+
+function btnReplay() {
+  reStart();
+}
+
+function btnNextLv() {
+  if (curMapIdx + 1 < MAPS.length) {
+    startStage(curMapIdx + 1);
+  } else {
+    goLobby();
+  }
+}
+
+function ui() {
+  document.getElementById("g").textContent = g;
+  document.getElementById("wv").textContent = wv;
+  document.getElementById("hp").textContent = hp;
+  var sk = document.getElementById("sk");
+  if (wn && wv < MW) {
+    sk.className = "h-btn ready";
+    sk.textContent = "⏭跳波+15金";
+  } else {
+    sk.className = "h-btn";
+    sk.textContent = "⏭下一波";
+  }
+
+  var dock = document.getElementById("dock");
+  dock.innerHTML = "";
+  if (!sel) {
+    dock.innerHTML = '<div class="tip">👆 点击地图空位部署手持武器的像素英雄，或点击已部署英雄升级！</div>';
+    return;
+  }
+
+  var t = null;
+  for (var i = 0; i < tw.length; i++) {
+    if (tw[i].c === sel.c && tw[i].r === sel.r) {
+      t = tw[i];
+      break;
+    }
+  }
+
+  if (!t) {
+    var shop = document.createElement("div");
+    shop.className = "shop";
+    for (var idx = 0; idx < TP.length; idx++) {
+      (function(i2) {
+        var tp = TP[i2];
+        var card = document.createElement("div");
+        card.className = "card" + (g < tp.c ? " no" : "");
+        var ic = document.createElement("canvas");
+        ic.width = 32;
+        ic.height = 32;
+        drHero(ic.getContext("2d"), i2, 14, 18, 0, 0.85, 1, 0, false);
+        var info = document.createElement("div");
+        info.className = "card-info";
+        info.innerHTML = '<div class="card-name">' + tp.n + '</div><div class="card-cost">💰' + tp.c + '</div>';
+        card.appendChild(ic);
+        card.appendChild(info);
+        card.onclick = function() {
+          if (g < tp.c) return;
+          g -= tp.c;
+          var nx = sel.c * T + 20, ny = sel.r * T + 20;
+          tw.push({
+            c: sel.c, r: sel.r, x: nx, y: ny,
+            id: i2, lv: 1, sp: tp.c, rg: tp.r, rt: tp.rt,
+            dm: tp.d, spl: tp.sp, sl: tp.sl, cd: 0, anim: 0, left: false
+          });
+          addFx(nx, ny, tp.cl, 12, 24);
+          bp(620);
+          ui();
+        };
+        shop.appendChild(card);
+      })(idx);
+    }
+    dock.appendChild(shop);
+  } else {
+    var inf = TP[t.id];
+    var uc = Math.floor(inf.c * 0.85 * t.lv);
+    var sv = Math.floor(t.sp * 0.7);
+    var can = t.lv < 5 && g >= uc;
+    var bar = document.createElement("div");
+    bar.className = "upg-bar";
+    bar.innerHTML = '<div><b style="color:' + inf.cl + '">' + inf.n + ' Lv.' + t.lv + (t.lv >= 5 ? ' [觉醒]' : '') + '</b>' +
+      ' <span style="font-size:12px;color:#94a3b8">攻:' + Math.round(t.dm) + ' 程:' + Math.round(t.rg) + '</span></div>';
+
+    var btns = document.createElement("div");
+    btns.style.display = "flex";
+    btns.style.gap = "8px";
+
+    if (t.lv < 5) {
+      var b1 = document.createElement("div");
+      b1.className = "btn " + (can ? "ok" : "no");
+      b1.textContent = "升级 💰" + uc;
+      b1.onclick = function() {
+        if (!can) return;
+        g -= uc;
+        t.sp += uc;
+        t.lv++;
+        t.dm *= 1.48;
+        t.rg += 12;
+        t.rt = Math.max(8, Math.floor(t.rt * 0.9));
+        addFx(t.x, t.y, "#fbbf24", 15, 28);
+        bp(820);
+        ui();
+      };
+      btns.appendChild(b1);
+    }
+
+    var b2 = document.createElement("div");
+    b2.className = "btn del";
+    b2.textContent = "撤退 +" + sv;
+    b2.onclick = function() {
+      g += sv;
+      tw = tw.filter(function(item) { return item !== t; });
+      bp(300);
+      ui();
+    };
+    btns.appendChild(b2);
+    bar.appendChild(btns);
+    dock.appendChild(bar);
+  }
+}
+
+function sw(w) {
+  wn = 0;
+  sq = [];
+  var cnt = 5 + w * 2;
+  var p0 = MAPS[curMapIdx].path[0];
+  for (var i = 0; i < cnt; i++) {
+    var bs = (w % 5 === 0 && i === cnt - 1);
+    var fn = (w === MW && i === cnt - 1);
+    var fs = (!bs && w >= 2 && i % 3 === 0);
+    var h = fn ? 3600 : (bs ? (240 + w * 105) : (36 + w * 23) * (fs ? 0.7 : 1));
+    sq.push({
+      id: i, b: bs, hp: h, mh: h,
+      sp: bs ? 0.6 : (fs ? 1.5 : 1.0),
+      rw: bs ? 50 : (8 + Math.floor(w * 1.2)),
+      cl: fn ? "#f43f5e" : (bs ? "#fb7185" : (fs ? "#facc15" : "#4ade80")),
+      r: fn ? 16 : (bs ? 13 : (fs ? 8 : 10)),
+      x: p0[0], y: p0[1], wp: 1, sl: 0
+    });
+  }
+  ui();
+}
+
+function reStart() {
+  g = 180; hp = 15; wv = 1; spd = 1;
+  document.getElementById("sp").textContent = "1x";
+  tw = []; en = []; bl = []; fx = []; beams = []; slashes = [];
+  sel = null; run = 1;
+  document.getElementById("end-box").className 
