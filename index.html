@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>动漫兵团防线</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: #060b19; color: #fff; font-family: sans-serif;
+    display: flex; flex-direction: column; align-items: center; padding: 10px;
+  }
+  .w { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 8px; }
+  .top {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #0f172a; border: 1px solid #38bdf8;
+    padding: 8px 10px; border-radius: 12px; font-size: 13px; font-weight: bold;
+  }
+  .b {
+    background: #1e293b; border: 1px solid #475569;
+    color: #fff; padding: 6px 8px; border-radius: 8px; font-size: 11px;
+  }
+  .b.on { background: #0284c7; border-color: #7dd3fc; }
+  .box {
+    position: relative; width: 100%; aspect-ratio: 9 / 11;
+    background: #0b132b; border: 2px solid #1e293b; border-radius: 14px; overflow: hidden;
+  }
+  canvas { width: 100%; height: 100%; display: block; }
+  .p {
+    background: #0f172a; border: 1px solid #334155;
+    border-radius: 14px; padding: 10px; min-height: 92px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .g { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .c {
+    background: #1e293b; border: 1px solid #475569;
+    border-radius: 10px; padding: 8px 4px; text-align: center; font-size: 11px; font-weight: bold;
+  }
+  .c.no { opacity: 0.35; }
+  .u { display: flex; justify-content: space-between; align-items: center; }
+  .btn { padding: 10px 12px; border-radius: 10px; font-size: 12px; font-weight: bold; }
+  .ok { background: #22c55e; color: #052e16; }
+  .no { background: #334155; color: #64748b; }
+  .del { background: #ef4444; color: #fff; }
+  .end {
+    position: absolute; inset: 0; background: rgba(6, 11, 25, 0.92);
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; text-align: center; padding: 20px;
+  }
+  .end.s { display: flex; }
+  .go {
+    background: #0284c7; border: 2px solid #7dd3fc; color: #fff;
+    padding: 14px 36px; border-radius: 14px; font-size: 17px; font-weight: bold;
+  }
+</style>
+</head>
+<body>
+<div class="w">
+  <div class="top">
+    <span style="color:#fbbf24">💰<b id="g">160</b></span>
+    <span style="color:#38bdf8">🌊<b id="wv">1</b>/20波</span>
+    <span style="color:#f87171">❤️<b id="hp">15</b></span>
+    <div style="display:flex;gap:4px">
+      <div class="b" id="sk" onclick="skipW()">⏭下一波</div>
+      <div class="b" id="sp" onclick="togSp()">1x</div>
+      <div class="b" id="mt" onclick="togMt()">🔊</div>
+    </div>
+  </div>
+  <div class="box">
+    <canvas id="cv" width="360" height="440" onclick="tapCv(event)"></canvas>
+    <div class="end" id="m2">
+      <h2 id="et" style="color:#f87171">💥 防线失守</h2>
+      <p id="ed" style="font-size:14px;color:#cbd5e1"></p>
+      <div class="go" onclick="reStart()">重新挑战</div>
+    </div>
+  </div>
+  <div class="p" id="pn">
+    <div style="text-align:center;color:#94a3b8;font-size:13px">👆 直接点击上方地图空位部署动漫士兵！</div>
+  </div>
+</div>
+
+<script>
+var cv = document.getElementById("cv");
+var cx = cv.getContext("2d");
+var T = 40;
+var MW = 20;
+
+var mp = [
+  [0,2,0,0,0,0,0,0,0],
+  [0,1,1,1,1,1,1,0,0],
+  [0,0,0,0,0,0,1,0,0],
+  [0,0,1,1,1,1,1,0,0],
+  [0,0,1,0,0,0,0,0,0],
+  [0,0,1,1,1,1,1,1,0],
+  [0,0,0,0,0,0,0,1,0],
+  [0,1,1,1,1,1,1,1,0],
+  [0,1,0,0,0,0,0,0,0],
+  [0,1,1,1,1,1,1,3,0],
+  [0,0,0,0,0,0,0,0,0]
+];
+
+var pt = [
+  [60,20], [60,60], [260,60], [260,140], [100,140],
+  [100,220], [300,220], [300,300], [60,300], [60,380], [300,380]
+];
+
+var TP = [
+  { n: "突击步兵", c: 50,  cl: "#38bdf8", r: 95,  rt: 22, d: 14, sp: 0,  sl: 0 },
+  { n: "寒冰法师", c: 75,  cl: "#67e8f9", r: 88,  rt: 44, d: 9,  sp: 45, sl: 95 },
+  { n: "狙击特工", c: 100, cl: "#c084fc", r: 135, rt: 54, d: 56, sp: 0,  sl: 0 },
+  { n: "重装炮手", c: 120, cl: "#fb923c", r: 105, rt: 64, d: 38, sp: 58, sl: 0 }
+];
+
+var g = 160, hp = 15, wv = 1, spd = 1, mt = 0, run = 1;
+var tw = [], en = [], bl = [], sel = null, sq = [];
+var st = 0, wc = 0, wn = 0;
+
+function bp(f) {
+  if (mt) return;
+  try {
+    var A = window.AudioContext || window.webkitAudioContext;
+    if (!A) return;
+    var a = new A();
+    var o = a.createOscillator();
+    var gn = a.createGain();
+    o.frequency.value = f;
+    gn.gain.value = 0.04;
+    o.connect(gn);
+    gn.connect(a.destination);
+    o.start();
+    o.stop(a.currentTime + 0.06);
+  } catch (err) {}
+}
+
+function drS(c, id, x, y, ang, sc) {
+  c.save();
+  c.translate(x, y);
+  c.scale(sc, sc);
+  c.fillStyle = "#0f172a";
+  c.beginPath();
+  c.arc(0, 4, 14, 0, 6.28);
+  c.fill();
+  c.strokeStyle = TP[id].cl;
+  c.lineWidth = 2;
+  c.stroke();
+
+  c.save();
+  c.rotate(ang || 0);
+  c.fillStyle = "#94a3b8";
+  c.fillRect(4, -2, 14, 4);
+  c.fillStyle = TP[id].cl;
+  c.fillRect(14, -3, 4, 6);
+  c.restore();
+
+  c.fillStyle = "#fde68a";
+  c.beginPath();
+  c.arc(0, 0, 9, 0, 6.28);
+  c.fill();
+  c.fillStyle = "#0f172a";
+  c.beginPath();
+  c.arc(-3, 1, 1.6, 0, 6.28);
+  c.arc(3, 1, 1.6, 0, 6.28);
+  c.fill();
+  c.fillStyle = TP[id].cl;
+  c.beginPath();
+  c.arc(0, -2, 10, 3.14, 0);
+  c.fill();
+  c.restore();
+}
+
+function drM(c, m) {
+  c.save();
+  c.translate(m.x, m.y);
+  var r = m.r;
+  if (m.sl > 0) {
+    c.strokeStyle = "#67e8f9";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(0, 0, r + 3, 0, 6.28);
+    c.stroke();
+  }
+  if (m.b) {
+    c.fillStyle = "#fbbf24";
+    c.beginPath();
+    c.moveTo(-6, -r);
+    c.lineTo(-3, -r - 6);
+    c.lineTo(0, -r - 2);
+    c.lineTo(3, -r - 6);
+    c.lineTo(6, -r);
+    c.fill();
+  }
+  c.fillStyle = m.sl > 0 ? "#22d3ee" : m.cl;
+  c.beginPath();
+  c.arc(0, 0, r, 0, 6.28);
+  c.fill();
+  c.fillStyle = "#fff";
+  c.beginPath();
+  c.arc(-r * 0.35, -1, r * 0.28, 0, 6.28);
+  c.arc(r * 0.35, -1, r * 0.28, 0, 6.28);
+  c.fill();
+  c.fillStyle = "#0f172a";
+  c.beginPath();
+  c.arc(-r * 0.35, -1, r * 0.14, 0, 6.28);
+  c.arc(r * 0.35, -1, r * 0.14, 0, 6.28);
+  c.fill();
+  c.restore();
+}
+
+function ui() {
+  document.getElementById("g").textContent = g;
+  document.getElementById("wv").textContent = wv;
+  document.getElementById("hp").textContent = hp;
+  var sk = document.getElementById("sk");
+  if (wn && wv < MW) {
+    sk.className = "b on";
+    sk.textContent = "⏭跳波+15金";
+  } else {
+    sk.className = "b";
+    sk.textContent = "⏭下一波";
+  }
+
+  var pn = document.getElementById("pn");
+  pn.innerHTML = "";
+  if (!sel) {
+    pn.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:13px">👆 直接点击上方地图空位部署动漫士兵！</div>';
+    return;
+  }
+
+  var t = null;
+  for (var i = 0; i < tw.length; i++) {
+    if (tw[i].c === sel.c && tw[i].r === sel.r) {
+      t = tw[i];
+      break;
+    }
+  }
+
+  if (!t) {
+    var gr = document.createElement("div");
+    gr.className = "g";
+    for (var idx = 0; idx < TP.length; idx++) {
+      (function(i2) {
+        var tp = TP[i2];
+        var d = document.createElement("div");
+        d.className = "c" + (g < tp.c ? " no" : "");
+        var ic = document.createElement("canvas");
+        ic.width = 32;
+        ic.height = 32;
+        drS(ic.getContext("2d"), i2, 16, 18, -0.3, 0.85);
+        var t1 = document.createElement("div");
+        t1.textContent = tp.n;
+        var t2 = document.createElement("div");
+        t2.style.color = "#fbbf24";
+        t2.textContent = "💰" + tp.c;
+        d.appendChild(ic);
+        d.appendChild(t1);
+        d.appendChild(t2);
+        d.onclick = function() {
+          if (g < tp.c) return;
+          g -= tp.c;
+          tw.push({
+            c: sel.c, r: sel.r, x: sel.c * T + 20, y: sel.r * T + 20,
+            id: i2, lv: 1, sp: tp.c, rg: tp.r, rt: tp.rt,
+            dm: tp.d, spl: tp.sp, sl: tp.sl, cd: 0, ag: 0
+          });
+          bp(600);
+          ui();
+        };
+        gr.appendChild(d);
+      })(idx);
+    }
+    pn.appendChild(gr);
+  } else {
+    var inf = TP[t.id];
+    var uc = Math.floor(inf.c * 0.85 * t.lv);
+    var sv = Math.floor(t.sp * 0.7);
+    var can = t.lv < 5 && g >= uc;
+    var row = document.createElement("div");
+    row.className = "u";
+    row.innerHTML = '<div><b style="color:#38bdf8">' + inf.n + ' Lv.' + t.lv + '</b>' +
+      '<div style="font-size:12px;color:#94a3b8">攻:' + Math.round(t.dm) + ' 程:' + Math.round(t.rg) + '</div></div>';
+
+    var bs = document.createElement("div");
+    bs.style.display = "flex";
+    bs.style.gap = "6px";
+
+    if (t.lv < 5) {
+      var b1 = document.createElement("div");
+      b1.className = "btn " + (can ? "ok" : "no");
+      b1.textContent = "升级 💰" + uc;
+      b1.onclick = function() {
+        if (!can) return;
+        g -= uc;
+        t.sp += uc;
+        t.lv++;
+        t.dm *= 1.48;
+        t.rg += 10;
+        t.rt = Math.max(8, Math.floor(t.rt * 0.9));
+        bp(800);
+        ui();
+      };
+      bs.appendChild(b1);
+    }
+
+    var b2 = document.createElement("div");
+    b2.className = "btn del";
+    b2.textContent = "撤退 +" + sv;
+    b2.onclick = function() {
+      g += sv;
+      tw = tw.filter(function(item) { return item !== t; });
+      bp(300);
+      ui();
+    };
+    bs.appendChild(b2);
+    row.appendChild(bs);
+    pn.appendChild(row);
+  }
+}
+
+function sw(w) {
+  wn = 0;
+  sq = [];
+  var cnt = 5 + w * 2;
+  for (var i = 0; i < cnt; i++) {
+    var bs = (w % 5 === 0 && i === cnt - 1);
+    var fn = (w === MW && i === cnt - 1);
+    var fs = (!bs && w >= 2 && i % 3 === 0);
+    var h = fn ? 3600 : (bs ? (240 + w * 105) : (36 + w * 23) * (fs ? 0.7 : 1));
+    sq.push({
+      b: bs, hp: h, mh: h,
+      sp: bs ? 0.55 : (fs ? 1.45 : 0.95),
+      rw: bs ? 50 : (8 + Math.floor(w * 1.2)),
+      cl: fn ? "#e11d48" : (bs ? "#f43f5e" : (fs ? "#facc15" : "#4ade80")),
+      r: fn ? 17 : (bs ? 14 : (fs ? 9 : 11)),
+      x: 60, y: 20, wp: 1, sl: 0
+    });
+  }
+  ui();
+}
+
+function reStart() {
+  g = 160; hp = 15; wv = 1; spd = 1;
+  document.getElementById("sp").textContent = "1x";
+  tw = []; en = []; bl = []; sel = null; run = 1;
+  document.getElementById("m2").className = "end";
+  bp(650);
+  sw(1);
+}
+
+function togSp() {
+  spd = spd === 1 ? 2 : 1;
+  document.getElementById("sp").textContent = spd + "x";
+}
+
+function togMt() {
+  mt = !mt;
+  document.getElementById("mt").textContent = mt ? "🔇" : "🔊";
+}
+
+function skipW() {
+  if (!run || !wn || wv >= MW) return;
+  g += 15;
+  bp(780);
+  wv++;
+  sw(wv);
+}
+
+function tapCv(e) {
+  if (!run) return;
+  var rc = cv.getBoundingClientRect();
+  var c = Math.floor((e.clientX - rc.left) * (360 / rc.width) / T);
+  var r = Math.floor((e.clientY - rc.top) * (440 / rc.height) / T);
+  if (c >= 0 && c < 9 && r >= 0 && r < 11 && mp[r][c] === 0) {
+    sel = { c: c, r: r };
+    bp(450);
+  } else {
+    sel = null;
+  }
+  ui();
+}
+
+function stp() {
+  if (!run) return;
+
+  if (sq.length > 0) {
+    if (--st <= 0) {
+      en.push(sq.shift());
+      st = 36;
+    }
+  } else if (en.length === 0) {
+    if (wv >= MW) {
+      run = 0;
+      document.getElementById("et").style.color = "#4ade80";
+      document.getElementById("et").textContent = "🏆 防守大胜利！";
+      document.getElementById("ed").textContent = "击退全部20波外星怪兽！";
+      document.getElementById("m2").className = "end s";
+      return;
+    }
+    if (!wn) {
+      wn = 1;
+      wc = 160;
+      ui();
+    }
+    if (--wc <= 0) {
+      wv++;
+      sw(wv);
+    }
+  }
+
+  for (var i = en.length - 1; i >= 0; i--) {
+    var m = en[i];
+    if (m.sl > 0) m.sl--;
+    var s = m.sp * (m.sl > 0 ? 0.5 : 1);
+    var tg = pt[m.wp];
+    var dx = tg[0] - m.x;
+    var dy = tg[1] - m.y;
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist <= s) {
+      m.x = tg[0];
+      m.y = tg[1];
+      m.wp++;
+      if (m.wp >= pt.length) {
+        en.splice(i, 1);
+        hp--;
+        bp(150);
+        ui();
+        if (hp <= 0) {
+          run = 0;
+          document.getElementById("et").style.color = "#f87171";
+          document.getElementById("et").textContent = "💥 防线失守";
+          document.getElementById("ed").textContent = "抵御到了第 " + wv + " / 20 波！";
+          document.getElementById("m2").className = "end s";
+          return;
+        }
+      }
+    } else {
+      m.x += (dx / dist) * s;
+      m.y += (dy / dist) * s;
+    }
+  }
+
+  for (var ti = 0; ti < tw.length; ti++) {
+    var t = tw[ti];
+    if (t.cd > 0) {
+      t.cd--;
+      continue;
+    }
+    var target = null;
+    var maxWp = -1;
+    for (var ei = 0; ei < en.length; ei++) {
+      var cand = en[ei];
+      var d2 = Math.sqrt((cand.x - t.x) * (cand.x - t.x) + (cand.y - t.y) * (cand.y - t.y));
+      if (d2 <= t.rg && cand.wp > maxWp) {
+        maxWp = cand.wp;
+        target = cand;
+      }
+    }
+    if (target) {
+      t.cd = t.rt;
+      t.ag = Math.atan2(target.y - t.y, target.x - t.x);
+      bl.push({
+        x: t.x, y: t.y, tg: target,
+        dm: t.dm, spl: t.spl, sl: t.sl, cl: TP[t.id].cl
+      });
+      bp(500);
+    }
+  }
+
+  for (var b = bl.length - 1; b >= 0; b--) {
+    var z = bl[b];
+    var bdx = z.tg.x - z.x;
+    var bdy = z.tg.y - z.y;
+    var bdist = Math.sqrt(bdx * bdx + bdy * bdy);
+    if (bdist < 10) {
+      bl.splice(b, 1);
+      if (z.spl > 0) {
+        for (var s2 = 0; s2 < en.length; s2++) {
+          var e2 = en[s2];
+          var sd = Math.sqrt((e2.x - z.x) * (e2.x - z.x) + (e2.y - z.y) * (e2.y - z.y));
+          if (sd <= z.spl) {
+            e2.hp -= z.dm;
+            if (z.sl > 0) e2.sl = z.sl;
+          }
+        }
+      } else {
+        z.tg.hp -= z.dm;
+        if (z.sl > 0) z.tg.sl = z.sl;
+      }
+    } else {
+      z.x += (bdx / bdist) * 7;
+      z.y += (bdy / bdist) * 7;
+    }
+  }
+
+  for (var k = en.length - 1; k >= 0; k--) {
+    if (en[k].hp <= 0) {
+      g += en[k].rw;
+      en.splice(k, 1);
+      ui();
+    }
+  }
+}
+
+function drw() {
+  cx.clearRect(0, 0, 360, 440);
+  for (var r = 0; r < 11; r++) {
+    for (var c = 0; c < 9; c++) {
+      var v = mp[r][c];
+      if (v === 0) {
+        cx.fillStyle = (sel && sel.c === c && sel.r === r) ? "rgba(56,189,248,0.3)" : "#0f172a";
+      } else if (v === 3) {
+        cx.fillStyle = "#7f1d1d";
+      } else if (v === 2) {
+        cx.fillStyle = "#1e3a8a";
+      } else {
+        cx.fillStyle = "#1e293b";
+      }
+      cx.fillRect(c * T + 1, r * T + 1, T - 2, T - 2);
+    }
+  }
+
+  cx.font = "18px sans-serif";
+  cx.textAlign = "center";
+  cx.textBaseline = "middle";
+  cx.fillText("🛸", 60, 20);
+  cx.fillText("🏰", 300, 380);
+
+  for (var ti = 0; ti < tw.length; ti++) {
+    var t = tw[ti];
+    if (sel && sel.c === t.c && sel.r === t.r) {
+      cx.beginPath();
+      cx.arc(t.x, t.y, t.rg, 0, 6.28);
+      cx.fillStyle = "rgba(56,189,248,0.12)";
+      cx.fill();
+      cx.strokeStyle = "#38bdf8";
+      cx.stroke();
+    }
+    drS(cx, t.id, t.x, t.y - 2, t.ag, 1);
+    cx.fillStyle = "#fbbf24";
+    cx.font = "bold 9px sans-serif";
+    cx.fillText("Lv." + t.lv, t.x, t.y + 16);
+  }
+
+  for (var ei = 0; ei < en.length; ei++) {
+    var e = en[ei];
+    drM(cx, e);
+    var bw = e.r * 2;
+    cx.fillStyle = "#000";
+    cx.fillRect(e.x - bw / 2, e.y - e.r - 8, bw, 4);
+    cx.fillStyle = "#4ade80";
+    cx.fillRect(e.x - bw / 2, e.y - e.r - 8, bw * Math.max(0, e.hp / e.mh), 4);
+  }
+
+  for (var bi = 0; bi < bl.length; bi++) {
+    var z = bl[bi];
+    cx.beginPath();
+    cx.arc(z.x, z.y, 3.5, 0, 6.28);
+    cx.fillStyle = z.cl;
+    cx.fill();
+  }
+}
+
+function lp() {
+  for (var i = 0; i < spd; i++) stp();
+  drw();
+  requestAnimationFrame(lp);
+}
+
+sw(1);
+lp();
+</script>
+</body>
+</html>
