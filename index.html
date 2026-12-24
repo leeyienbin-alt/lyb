@@ -1,0 +1,771 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Crystal Defense - Roguelike TD</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:#08121d;color:#fff;
+  font-family:Arial,"Microsoft YaHei",sans-serif;
+  overflow:hidden;touch-action:manipulation
+}
+#game{
+  width:100vw;height:100dvh;
+  display:flex;flex-direction:column;
+  background:#101c2b
+}
+#topbar{
+  height:64px;flex-shrink:0;
+  display:flex;align-items:center;
+  justify-content:space-around;
+  background:linear-gradient(180deg,#1d3047,#101c2b);
+  border-bottom:1px solid #42617b;
+  box-shadow:0 3px 15px #0008;
+  z-index:2
+}
+.stat{text-align:center;font-size:11px;color:#a9c3dc}
+.stat b{
+  display:block;font-size:18px;
+  color:#facc15;margin-top:4px
+}
+#gameArea{position:relative;flex:1;min-height:0;overflow:hidden}
+canvas{width:100%;height:100%;display:block}
+#bottom{
+  flex-shrink:0;
+  background:linear-gradient(180deg,#1b2b40,#101a29);
+  border-top:1px solid #47627e;
+  padding:8px 9px calc(8px + env(safe-area-inset-bottom));
+}
+.towerList{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}
+.towerBtn{
+  flex:1;min-width:72px;
+  padding:8px 4px;
+  border:1px solid #47627e;border-radius:9px;
+  color:white;background:#263c55;
+  font-size:11px;line-height:1.5
+}
+.towerBtn b{display:block;font-size:19px}
+.towerBtn.selected{border:2px solid #facc15;background:#365274}
+.controls{display:flex;align-items:center;gap:8px}
+button{cursor:pointer;font-weight:bold}
+#skipWave{
+  flex:1;background:linear-gradient(180deg,#e9a52d,#a85b12);
+  color:white;border:1px solid #ffd780;
+  border-radius:9px;padding:12px 5px;font-size:13px
+}
+.autoBox{
+  display:flex;align-items:center;gap:5px;
+  font-size:12px;color:#cbd5e1;
+  white-space:nowrap
+}
+.autoBox input{width:18px;height:18px;accent-color:#22c55e}
+#status{
+  text-align:center;font-size:11px;
+  color:#9fb8d0;padding-top:6px
+}
+.overlay{
+  display:none;position:absolute;inset:0;
+  z-index:10;background:#050b14df;
+  align-items:center;justify-content:center;padding:16px
+}
+.panel{
+  width:100%;max-width:390px;
+  background:linear-gradient(145deg,#243b55,#101b2a);
+  border:1px solid #6b8eae;border-radius:17px;
+  padding:20px 14px;text-align:center;
+  box-shadow:0 0 35px #000b
+}
+.panel h2{color:#facc15;margin-bottom:8px}
+.panel p{font-size:12px;color:#b9cce0;margin-bottom:18px}
+.cards{display:flex;gap:9px}
+.card{
+  flex:1;min-width:0;min-height:145px;
+  border:1px solid #7795b5;border-radius:12px;
+  background:linear-gradient(160deg,#344e6b,#17263b);
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  gap:10px;padding:10px 5px
+}
+.card:active{border-color:#facc15;background:#456487}
+.card .emoji{font-size:30px}
+.card strong{font-size:13px;color:#facc15}
+.card small{font-size:11px;line-height:1.5;color:#cbd5e1}
+#gameOver{z-index:20}
+#gameOver h1{color:#fb6262;margin-bottom:15px}
+.actionBtn{
+  background:#2563eb;color:white;
+  padding:12px 22px;border:0;border-radius:9px
+}
+#hint{
+  position:absolute;top:9px;left:50%;
+  transform:translateX(-50%);
+  background:#071522bb;border:1px solid #6485a0;
+  color:#d9eaff;padding:6px 12px;
+  border-radius:20px;font-size:11px;
+  pointer-events:none;white-space:nowrap
+}
+</style>
+</head>
+<body>
+
+<div id="game">
+  <header id="topbar">
+    <div class="stat">⚔ 波次<b id="wave">1</b></div>
+    <div class="stat">🪙 金币<b id="gold">150</b></div>
+    <div class="stat">💎 基地血量<b id="hp">100</b></div>
+  </header>
+
+  <main id="gameArea">
+    <canvas id="canvas"></canvas>
+    <div id="hint">点击道路旁边的空地建造防御塔</div>
+
+    <div class="overlay" id="upgradeOverlay">
+      <div class="panel">
+        <h2>✨ 波次完成！</h2>
+        <p>选择一项强化，然后准备迎接下一波</p>
+        <div class="cards" id="cards"></div>
+      </div>
+    </div>
+
+    <div class="overlay" id="gameOver">
+      <div class="panel">
+        <h1>💔 基地已被摧毁</h1>
+        <p id="finalText">你的冒险结束了</p>
+        <button class="actionBtn" onclick="restartGame()">重新开始</button>
+      </div>
+    </div>
+  </main>
+
+  <footer id="bottom">
+    <div class="towerList">
+      <button class="towerBtn selected" data-type="arrow" onclick="selectTower('arrow',this)">
+        <b>🏹</b>箭塔<br>30 金币
+      </button>
+      <button class="towerBtn" data-type="gun" onclick="selectTower('gun',this)">
+        <b>🔫</b>机枪塔<br>50 金币
+      </button>
+      <button class="towerBtn" data-type="magic" onclick="selectTower('magic',this)">
+        <b>🔮</b>魔法塔<br>80 金币
+      </button>
+      <button class="towerBtn" data-type="laser" onclick="selectTower('laser',this)">
+        <b>⚡</b>激光塔<br>110 金币
+      </button>
+    </div>
+
+    <div class="controls">
+      <button id="skipWave" onclick="skipWave()">⏩ 跳过等待</button>
+      <label class="autoBox">
+        <input type="checkbox" id="autoSkip">
+        自动跳过
+      </label>
+    </div>
+    <div id="status">准备阶段 · 5 秒后开始下一波</div>
+  </footer>
+</div>
+
+<script>
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+
+const $=id=>document.getElementById(id);
+
+let W=0,H=0,DPR=1;
+let wave=1,gold=150,hp=100;
+let enemies=[],towers=[],bullets=[],effects=[];
+let running=false,preparing=true,upgradeShowing=false,gameOver=false;
+let prepareTimer=5,spawnTimer=0,spawned=0,totalEnemies=0;
+let selectedType="arrow";
+let autoSkip=false;
+let towerDamage=1,towerSpeed=1,coinBonus=0;
+let lastTime=0;
+
+const towerData={
+  arrow:{name:"箭塔",cost:30,range:125,damage:24,rate:1.0,color:"#fbbf24",emoji:"🏹"},
+  gun:{name:"机枪塔",cost:50,range:115,damage:9,rate:5,color:"#60a5fa",emoji:"🔫"},
+  magic:{name:"魔法塔",cost:80,range:145,damage:42,rate:.8,color:"#c084fc",emoji:"🔮"},
+  laser:{name:"激光塔",cost:110,range:165,damage:65,rate:.55,color:"#22d3ee",emoji:"⚡"}
+};
+
+let path=[];
+
+function resize(){
+  const r=canvas.getBoundingClientRect();
+  W=r.width;H=r.height;
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  canvas.width=Math.round(W*DPR);
+  canvas.height=Math.round(H*DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+
+  path=[
+    {x:W*.08,y:H*.13},
+    {x:W*.77,y:H*.13},
+    {x:W*.77,y:H*.36},
+    {x:W*.24,y:H*.36},
+    {x:W*.24,y:H*.62},
+    {x:W*.85,y:H*.62},
+    {x:W*.85,y:H*.87}
+  ];
+}
+window.addEventListener("resize",resize);
+resize();
+
+function updateUI(){
+  $("wave").textContent=wave;
+  $("gold").textContent=Math.floor(gold);
+  $("hp").textContent=Math.max(0,hp);
+}
+
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+
+function pathPosition(e){
+  const a=path[e.segment],b=path[e.segment+1];
+  if(!a||!b)return null;
+  return {
+    x:a.x+(b.x-a.x)*e.progress,
+    y:a.y+(b.y-a.y)*e.progress
+  };
+}
+
+// ========================
+// 炮塔选择与建造
+// ========================
+
+function selectTower(type,btn){
+  selectedType=type;
+  document.querySelectorAll(".towerBtn").forEach(b=>b.classList.remove("selected"));
+  btn.classList.add("selected");
+}
+
+canvas.addEventListener("pointerdown",e=>{
+  if(gameOver||upgradeShowing)return;
+
+  const r=canvas.getBoundingClientRect();
+  const x=e.clientX-r.left,y=e.clientY-r.top;
+
+  const data=towerData[selectedType];
+
+  if(gold<data.cost){
+    $("status").textContent="金币不足！";
+    return;
+  }
+
+  // 不允许建在道路附近
+  for(let i=0;i<path.length-1;i++){
+    const a=path[i],b=path[i+1];
+    const dx=b.x-a.x,dy=b.y-a.y;
+    const t=Math.max(0,Math.min(1,
+      ((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy)
+    ));
+    const px=a.x+t*dx,py=a.y+t*dy;
+    if(Math.hypot(x-px,y-py)<37)return;
+  }
+
+  if(towers.some(t=>dist(t,{x,y})<43))return;
+
+  if(x<15||x>W-15||y<15||y>H-15)return;
+
+  gold-=data.cost;
+  towers.push({
+    x,y,type,
+    cooldown:0,
+    angle:0
+  });
+  updateUI();
+});
+
+// ========================
+// 出生门和基地
+// ========================
+
+function drawPortal(x,y,time){
+  ctx.save();
+  ctx.translate(x,y);
+
+  let glow=ctx.createRadialGradient(0,0,3,0,0,65);
+  glow.addColorStop(0,"#c084fc88");
+  glow.addColorStop(1,"#7e22ce00");
+  ctx.fillStyle=glow;
+  ctx.beginPath();ctx.arc(0,0,65,0,Math.PI*2);ctx.fill();
+
+  ctx.rotate(time*.0008);
+  ctx.strokeStyle="#c084fc";
+  ctx.lineWidth=4;
+  ctx.shadowBlur=20;ctx.shadowColor="#a855f7";
+  ctx.beginPath();ctx.arc(0,0,35,0,Math.PI*2);ctx.stroke();
+
+  ctx.setLineDash([5,6]);
+  ctx.strokeStyle="#f0abfc";
+  ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(0,0,45,0,Math.PI*2);ctx.stroke();
+  ctx.setLineDash([]);
+
+  const g=ctx.createRadialGradient(0,0,2,0,0,29);
+  g.addColorStop(0,"#fff");
+  g.addColorStop(.2,"#e9d5ff");
+  g.addColorStop(.5,"#a855f7");
+  g.addColorStop(1,"#312e81");
+  ctx.fillStyle=g;
+  ctx.beginPath();ctx.arc(0,0,29,0,Math.PI*2);ctx.fill();
+
+  ctx.rotate(-time*.002);
+  for(let i=0;i<3;i++){
+    ctx.rotate(Math.PI*2/3);
+    ctx.beginPath();
+    ctx.ellipse(0,0,23,9,0,0,Math.PI*1.7);
+    ctx.strokeStyle="#fff";
+    ctx.lineWidth=2;
+    ctx.stroke();
+  }
+
+  ctx.restore();
+  ctx.save();
+  ctx.textAlign="center";
+  ctx.font="bold 10px Arial";
+  ctx.fillStyle="#e9d5ff";
+  ctx.fillText("DARK PORTAL",x,y-56);
+  ctx.restore();
+}
+
+function drawBase(x,y,time){
+  ctx.save();
+  ctx.translate(x,y);
+  const pulse=Math.sin(time*.003)*4;
+
+  let glow=ctx.createRadialGradient(0,0,5,0,0,75);
+  glow.addColorStop(0,"#22d3ee88");
+  glow.addColorStop(1,"#22d3ee00");
+  ctx.fillStyle=glow;
+  ctx.beginPath();ctx.arc(0,0,75,0,Math.PI*2);ctx.fill();
+
+  ctx.fillStyle="#164e63";
+  ctx.strokeStyle="#67e8f9";
+  ctx.lineWidth=3;
+  ctx.shadowBlur=16;ctx.shadowColor="#22d3ee";
+  ctx.beginPath();ctx.ellipse(0,14,38,18,0,0,Math.PI*2);
+  ctx.fill();ctx.stroke();
+
+  ctx.save();
+  ctx.rotate(time*.001);
+  ctx.strokeStyle="#a5f3fc";
+  ctx.lineWidth=2;ctx.setLineDash([8,5]);
+  ctx.beginPath();ctx.ellipse(0,0,48,19,0,0,Math.PI*2);
+  ctx.stroke();ctx.restore();
+
+  ctx.beginPath();
+  ctx.moveTo(0,-39-pulse);
+  ctx.lineTo(22,-7);ctx.lineTo(14,23);
+  ctx.lineTo(-14,23);ctx.lineTo(-22,-7);
+  ctx.closePath();
+
+  let crystal=ctx.createLinearGradient(-20,-35,20,25);
+  crystal.addColorStop(0,"#ecfeff");
+  crystal.addColorStop(.35,"#67e8f9");
+  crystal.addColorStop(.7,"#0891b2");
+  crystal.addColorStop(1,"#164e63");
+  ctx.fillStyle=crystal;
+  ctx.fill();ctx.strokeStyle="#cffafe";ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(0,-39-pulse);ctx.lineTo(0,5);
+  ctx.lineTo(-14,23);ctx.lineTo(-22,-7);
+  ctx.closePath();
+  ctx.fillStyle="#ffffff55";ctx.fill();
+
+  ctx.restore();
+
+  ctx.save();
+  ctx.textAlign="center";ctx.font="bold 10px Arial";
+  ctx.fillStyle="#a5f3fc";
+  ctx.fillText("CORE BASE",x,y-56);
+  ctx.restore();
+}
+
+// ========================
+// 地图
+// ========================
+
+function drawMap(time){
+  ctx.fillStyle="#102923";
+  ctx.fillRect(0,0,W,H);
+
+  // 地面网格
+  ctx.strokeStyle="#8be4bd0c";
+  ctx.lineWidth=1;
+  for(let x=0;x<W;x+=30){
+    ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();
+  }
+  for(let y=0;y<H;y+=30){
+    ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();
+  }
+
+  // 装饰植物
+  for(let i=0;i<28;i++){
+    const x=(i*83+27)%W;
+    const y=(i*137+45)%H;
+    if(isNearPath(x,y,40))continue;
+    ctx.fillStyle="#24583b";
+    ctx.beginPath();ctx.arc(x,y,5+(i%4),0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#3b7950";
+    ctx.beginPath();ctx.arc(x-3,y-3,3,0,Math.PI*2);ctx.fill();
+  }
+
+  ctx.lineCap="round";ctx.lineJoin="round";
+  ctx.beginPath();
+  ctx.moveTo(path[0].x,path[0].y);
+  path.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));
+
+  ctx.strokeStyle="#070f18";ctx.lineWidth=43;ctx.stroke();
+  ctx.strokeStyle="#554735";ctx.lineWidth=35;ctx.stroke();
+  ctx.strokeStyle="#987a53";ctx.lineWidth=27;ctx.stroke();
+
+  ctx.setLineDash([8,12]);
+  ctx.strokeStyle="#ffe6b044";ctx.lineWidth=2;ctx.stroke();
+  ctx.setLineDash([]);
+
+  drawPortal(path[0].x,path[0].y,time);
+  const end=path[path.length-1];
+  drawBase(end.x,end.y,time);
+}
+
+function isNearPath(x,y,range){
+  for(let i=0;i<path.length-1;i++){
+    const a=path[i],b=path[i+1];
+    const dx=b.x-a.x,dy=b.y-a.y;
+    const t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy)));
+    if(Math.hypot(x-a.x-t*dx,y-a.y-t*dy)<range)return true;
+  }
+  return false;
+}
+
+// ========================
+// 敌人系统
+// ========================
+
+function spawnEnemy(){
+  const tank=wave%5===0&&spawned===0;
+  const fast=!tank&&Math.random()<.22;
+
+  enemies.push({
+    segment:0,progress:0,
+    speed:tank?24:(fast?76:43)+wave*2,
+    hp:tank?220+wave*35:fast?38+wave*9:65+wave*13,
+    maxHp:tank?220+wave*35:fast?38+wave*9:65+wave*13,
+    radius:tank?16:fast?8:11,
+    type:tank?"tank":fast?"fast":"normal",
+    reward:tank?35:fast?12:10,
+    phase:Math.random()*6
+  });
+}
+
+function drawEnemies(time){
+  for(const e of enemies){
+    const p=pathPosition(e);
+    if(!p)continue;
+
+    ctx.save();
+    ctx.translate(p.x,p.y);
+    ctx.rotate(Math.sin(time*.006+e.phase)*.08);
+
+    // 阴影
+    ctx.fillStyle="#0008";
+    ctx.beginPath();ctx.ellipse(2,7,e.radius*1.2,e.radius*.7,0,0,Math.PI*2);ctx.fill();
+
+    if(e.type==="tank"){
+      ctx.fillStyle="#64748b";
+      ctx.strokeStyle="#cbd5e1";
+      ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(0,0,16,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.fillStyle="#94a3b8";
+      ctx.fillRect(-10,-8,20,16);
+      ctx.fillStyle="#f97316";
+      ctx.fillRect(-5,-3,10,5);
+    }else if(e.type==="fast"){
+      ctx.fillStyle="#38bdf8";
+      ctx.strokeStyle="#bae6fd";ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.moveTo(0,-11);ctx.lineTo(9,0);ctx.lineTo(0,11);ctx.lineTo(-9,0);
+      ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.fillStyle="#fff";ctx.fillRect(-4,-2,3,3);
+    }else{
+      ctx.fillStyle="#65a30d";
+      ctx.strokeStyle="#bef264";ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(0,0,11,0,Math.PI*2);ctx.fill();ctx.stroke();
+      // 耳朵
+      ctx.beginPath();ctx.moveTo(-7,-6);ctx.lineTo(-15,-13);ctx.lineTo(-12,-2);
+      ctx.moveTo(7,-6);ctx.lineTo(15,-13);ctx.lineTo(12,-2);
+      ctx.fillStyle="#84cc16";ctx.fill();
+      // 眼睛
+      ctx.fillStyle="#ef4444";
+      ctx.fillRect(-6,-3,3,3);ctx.fillRect(3,-3,3,3);
+    }
+
+    ctx.restore();
+
+    // 血条
+    const bw=e.type==="tank"?38:27;
+    ctx.fillStyle="#450a0a";
+    ctx.fillRect(p.x-bw/2,p.y-22,bw,5);
+    ctx.fillStyle="#4ade80";
+    ctx.fillRect(p.x-bw/2,p.y-22,bw*Math.max(0,e.hp/e.maxHp),5);
+  }
+}
+
+function updateEnemies(dt){
+  for(let i=enemies.length-1;i>=0;i--){
+    const e=enemies[i];
+    const a=path[e.segment],b=path[e.segment+1];
+    if(!a||!b)continue;
+
+    e.progress+=e.speed*dt/dist(a,b);
+
+    if(e.progress>=1){
+      e.progress=0;e.segment++;
+      if(e.segment>=path.length-1){
+        enemies.splice(i,1);
+        hp-=e.type==="tank"?30:15;
+        updateUI();
+        if(hp<=0){endGame();return;}
+      }
+    }
+  }
+}
+
+// ========================
+// 炮塔绘制与攻击
+// ========================
+
+function drawTowers(time){
+  for(const t of towers){
+    const data=towerData[t.type];
+
+    ctx.save();
+    ctx.translate(t.x,t.y);
+
+    // 底座
+    ctx.fillStyle="#172b40";
+    ctx.strokeStyle=data.color;
+    ctx.lineWidth=2;
+    ctx.shadowBlur=12;ctx.shadowColor=data.color;
+    ctx.beginPath();ctx.ellipse(0,5,20,14,0,0,Math.PI*2);
+    ctx.fill();ctx.stroke();
+
+    ctx.fillStyle="#36516b";
+    ctx.beginPath();ctx.arc(0,0,13,0,Math.PI*2);ctx.fill();
+
+    // 旋转炮管
+    ctx.rotate(t.angle||0);
+    ctx.fillStyle=data.color;
+    ctx.strokeStyle="#dbeafe";
+    ctx.lineWidth=1;
+
+    if(t.type==="arrow"){
+      ctx.fillRect(-3,-19,6,19);
+      ctx.beginPath();ctx.moveTo(0,-25);ctx.lineTo(7,-14);ctx.lineTo(-7,-14);ctx.closePath();ctx.fill();
+    }else if(t.type==="gun"){
+      ctx.fillRect(-5,-22,10,23);
+      ctx.fillRect(-8,-21,4,15);
+      ctx.fillRect(4,-21,4,15);
+    }else if(t.type==="magic"){
+      ctx.fillStyle="#a855f7";
+      ctx.beginPath();ctx.arc(0,-9,9,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="#f5d0fe";
+      ctx.beginPath();ctx.arc(0,-9,4,0,Math.PI*2);ctx.fill();
+    }else{
+      ctx.fillStyle="#22d3ee";
+      ctx.fillRect(-5,-25,10,26);
+      ctx.fillStyle="#ecfeff";
+      ctx.fillRect(-2,-24,4,22);
+    }
+
+    ctx.restore();
+  }
+}
+
+function updateTowers(dt){
+  for(const t of towers){
+    const data=towerData[t.type];
+    t.cooldown-=dt;
+
+    if(t.cooldown>0)continue;
+
+    let target=null,best=Infinity;
+
+    for(const e of enemies){
+      const p=pathPosition(e);
+      if(!p)continue;
+      const d=dist(t,p);
+      if(d<=data.range&&d<best){
+        best=d;target=e;
+      }
+    }
+
+    if(!target)continue;
+
+    const p=pathPosition(target);
+    t.angle=Math.atan2(p.y-t.y,p.x-t.x)+Math.PI/2;
+    t.cooldown=1/(data.rate*towerSpeed);
+
+    if(t.type==="laser"){
+      target.hp-=data.damage*towerDamage;
+      effects.push({type:"beam",x:t.x,y:t.y,target,life:.13,max:.13,color:data.color});
+    }else{
+      bullets.push({
+        x:t.x,y:t.y,target,
+        speed:t.type==="gun"?440:310,
+        damage:data.damage*towerDamage,
+        color:data.color,
+        radius:t.type==="magic"?6:3,
+        splash:t.type==="magic"?35:0
+      });
+    }
+  }
+}
+
+function updateBullets(dt){
+  for(let i=bullets.length-1;i>=0;i--){
+    const b=bullets[i];
+    if(!enemies.includes(b.target)){bullets.splice(i,1);continue;}
+
+    const p=pathPosition(b.target);
+    if(!p){bullets.splice(i,1);continue;}
+
+    const dx=p.x-b.x,dy=p.y-b.y;
+    const d=Math.hypot(dx,dy);
+    const step=b.speed*dt;
+
+    if(d<=step+5){
+      if(b.splash){
+        for(const e of enemies){
+          const ep=pathPosition(e);
+          if(ep&&dist(ep,p)<=b.splash)e.hp-=b.damage;
+        }
+        effects.push({type:"blast",x:p.x,y:p.y,life:.25,max:.25,color:b.color});
+      }else{
+        b.target.hp-=b.damage;
+      }
+      bullets.splice(i,1);
+    }else{
+      b.x+=dx/d*step;b.y+=dy/d*step;
+    }
+  }
+}
+
+function drawBullets(){
+  for(const b of bullets){
+    ctx.save();
+    ctx.shadowBlur=14;ctx.shadowColor=b.color;
+    ctx.fillStyle=b.color;
+    ctx.beginPath();ctx.arc(b.x,b.y,b.radius,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+  }
+}
+
+function updateEffects(dt){
+  for(let i=effects.length-1;i>=0;i--){
+    const e=effects[i];
+    e.life-=dt;
+    if(e.life<=0){effects.splice(i,1);continue;}
+
+    if(e.type==="beam"&&enemies.includes(e.target)){
+      const p=pathPosition(e.target);
+      if(p){
+        e.ex=p.x;e.ey=p.y;
+      }
+    }
+  }
+
+  // 清除死亡敌人并发放金币
+  for(let i=enemies.length-1;i>=0;i--){
+    if(enemies[i].hp<=0){
+      const e=enemies[i];
+      gold+=e.reward+coinBonus;
+      effects.push({
+        type:"death",
+        x:pathPosition(e)?.x||0,
+        y:pathPosition(e)?.y||0,
+        life:.3,max:.3,color:"#facc15"
+      });
+      enemies.splice(i,1);
+      updateUI();
+    }
+  }
+}
+
+function drawEffects(){
+  for(const e of effects){
+    ctx.save();
+    const alpha=Math.max(0,e.life/e.max);
+
+    if(e.type==="beam"){
+      ctx.globalAlpha=alpha;
+      ctx.strokeStyle=e.color;
+      ctx.lineWidth=4;
+      ctx.shadowBlur=14;ctx.shadowColor=e.color;
+      ctx.beginPath();ctx.moveTo(e.x,e.y);
+      ctx.lineTo(e.ex,e.ey);ctx.stroke();
+    }else{
+      ctx.globalAlpha=alpha;
+      ctx.strokeStyle=e.color;
+      ctx.lineWidth=3;
+      ctx.beginPath();
+      ctx.arc(e.x,e.y,(1-alpha)*30+5,0,Math.PI*2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+// ========================
+// 波次系统
+// ========================
+
+function startWave(){
+  if(gameOver||running||upgradeShowing)return;
+
+  preparing=false;
+  running=true;
+  spawned=0;
+  spawnTimer=.3;
+  totalEnemies=5+wave*2;
+
+  $("status").textContent="⚔ 第 "+wave+" 波战斗中";
+  $("skipWave").textContent="⏩ 跳过等待";
+}
+
+function prepareNextWave(){
+  wave++;
+  preparing=true;
+  running=false;
+  prepareTimer=5;
+  updateUI();
+
+  $("skipWave").style.display="block";
+  $("status").textContent="准备阶段 · 5 秒后开始下一波";
+
+  if(autoSkip)skipWave();
+}
+
+function skipWave(){
+  if(!preparing||gameOver||upgradeShowing)return;
+  prepareTimer=0;
+  startWave();
+}
+
+$("autoSkip").addEventListener("change",e=>{
+  autoSkip=e.target.checked;
+  if(autoSkip&&preparing&&!upgradeShowing)skipWave();
+});
+
+function updateWave(dt){
+  if(preparing){
+    prepareTimer-=dt;
+
+    if(prepareTimer<=0){
+      prepareTimer=0;
+      if(autoSkip)skipWave();
+      else $("status").textContent="准备完成 · 点击跳过等待开始战斗";
+    }else{
+      $("status"
